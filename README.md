@@ -14,6 +14,10 @@ An offline-first Flutter food and gut diary app for Android. Log meals, portions
       <img src="docs/screenshots/doctor.jpg" alt="Doctor export screen" width="260" /><br />
       <sub><strong>Doctor</strong> — Live report preview & PDF export</sub>
     </td>
+    <td align="center">
+      <img src="docs/screenshots/settings.jpg" alt="Settings screen" width="260" /><br />
+      <sub><strong>Settings</strong> — Reminders & JSON backup</sub>
+    </td>
   </tr>
 </table>
 
@@ -24,7 +28,8 @@ An offline-first Flutter food and gut diary app for Android. Log meals, portions
 - **History**: Browse past days' entries and add or edit meals for any date.
 - **Doctor PDF Export**: Build an A4 food diary report with configurable lookback range and toggles for portions, feelings, water intake, and notes. Save to Android Downloads or share directly.
 - **Swipeable Navigation**: Docked bottom navigation bar with swipeable tab transitions (`Today`, `History`, `Doctor`) and a quick-add `+` action for logging meals.
-- **Daily Reminders**: Local notification check-ins scheduled at 10:00 AM, 12:00 PM, 2:00 PM, 6:00 PM, and 10:00 PM.
+- **Daily Reminders**: Local notification check-ins (defaulting to 10:00 AM, 12:00 PM, 2:00 PM, 6:00 PM, and 10:00 PM) that can be added, edited, or toggled on/off in Settings.
+- **Backup & Restore**: Export your full diary as a portable `.json` file (share or save) and import a backup to merge with or replace existing entries.
 - **Offline Storage**: All data is stored locally on-device in SQLite (`sqflite`)—no account or internet connection required.
 
 ## Tech Stack
@@ -54,7 +59,8 @@ lib/
 │       ├── today/       # TodayScreen & TodayViewModel
 │       ├── history/     # HistoryScreen & HistoryViewModel
 │       ├── log_meal/    # LogMealSheet modal for adding/editing meals
-│       └── doctor/      # DoctorScreen, DoctorViewModel, PDF builder & Downloads saver
+│       ├── doctor/      # DoctorScreen, DoctorViewModel, PDF builder & Downloads saver
+│       └── settings/    # SettingsScreen, SettingsViewModel & BackupRestoreSection
 └── main.dart
 ```
 
