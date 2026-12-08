@@ -5,6 +5,7 @@ import 'package:gutbook/core/notifications/notification_service.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
 import 'package:gutbook/ui/core/theme/app_colors.dart';
 import 'package:gutbook/ui/core/theme/app_theme.dart';
+import 'package:gutbook/ui/features/settings/view_models/settings_view_model.dart';
 import 'package:gutbook/ui/features/shell/gutbook_shell.dart';
 
 Future<void> main() async {
@@ -30,7 +31,12 @@ Future<void> main() async {
     debugPrint('Notification scheduling skipped: $e');
   }
 
-  runApp(GutBookApp(repository: repository));
+  runApp(
+    GutBookApp(
+      repository: repository,
+      onSyncReminders: notifications.syncDailyReminders,
+    ),
+  );
 }
 
 class GutBookApp extends StatelessWidget {
@@ -38,10 +44,12 @@ class GutBookApp extends StatelessWidget {
     super.key,
     required this.repository,
     this.nowProvider,
+    this.onSyncReminders,
   });
 
   final DiaryRepository repository;
   final DateTime Function()? nowProvider;
+  final ReminderSyncCallback? onSyncReminders;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +60,7 @@ class GutBookApp extends StatelessWidget {
       home: GutBookShell(
         repository: repository,
         nowProvider: nowProvider,
+        onSyncReminders: onSyncReminders,
       ),
     );
   }

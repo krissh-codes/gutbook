@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
 import 'package:gutbook/ui/core/theme/app_colors.dart';
-import 'package:gutbook/ui/features/backup/views/backup_sheet.dart';
 import 'package:gutbook/ui/features/doctor/view_models/doctor_view_model.dart';
 import 'package:gutbook/ui/features/doctor/views/doctor_screen.dart';
 import 'package:gutbook/ui/features/history/view_models/history_view_model.dart';
 import 'package:gutbook/ui/features/history/views/history_screen.dart';
 import 'package:gutbook/ui/features/log_meal/views/log_meal_sheet.dart';
+import 'package:gutbook/ui/features/settings/view_models/settings_view_model.dart';
+import 'package:gutbook/ui/features/settings/views/settings_screen.dart';
 import 'package:gutbook/ui/features/today/view_models/today_view_model.dart';
 import 'package:gutbook/ui/features/today/views/today_screen.dart';
 
@@ -16,10 +17,12 @@ class GutBookShell extends StatefulWidget {
     super.key,
     required this.repository,
     this.nowProvider,
+    this.onSyncReminders,
   });
 
   final DiaryRepository repository;
   final DateTime Function()? nowProvider;
+  final ReminderSyncCallback? onSyncReminders;
 
   @override
   State<GutBookShell> createState() => _GutBookShellState();
@@ -83,6 +86,14 @@ class _GutBookShellState extends State<GutBookShell> {
     );
   }
 
+  void _openSettings() {
+    SettingsScreen.open(
+      context,
+      repository: widget.repository,
+      onSyncReminders: widget.onSyncReminders,
+    );
+  }
+
   double get _currentPageValue {
     if (_pageController.hasClients &&
         _pageController.position.hasContentDimensions) {
@@ -117,13 +128,11 @@ class _GutBookShellState extends State<GutBookShell> {
             viewModel: _historyVm,
             onEditMeal: (meal) => _openAddMeal(existingMeal: meal),
             onAddMealForDate: (date) => _openAddMeal(date: date),
+            onOpenSettings: _openSettings,
           ),
           DoctorScreen(
             viewModel: _doctorVm,
-            onOpenBackup: () => BackupSheet.show(
-              context,
-              repository: widget.repository,
-            ),
+            onOpenSettings: _openSettings,
           ),
         ],
       ),
