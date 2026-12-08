@@ -2,6 +2,21 @@
 
 An offline-first Flutter food and gut diary app for Android. Log meals, portions, post-meal feelings, and daily water intake locally, review past days, and export a clean PDF summary for doctor visits.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/today.jpg" alt="Today diary screen" width="260" /><br />
+      <sub><strong>Today</strong> — Meals, snacks & water</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/doctor.jpg" alt="Doctor export screen" width="260" /><br />
+      <sub><strong>Doctor</strong> — Live report preview & PDF export</sub>
+    </td>
+  </tr>
+</table>
+
 ## Features
 
 - **Today Diary**: Log Breakfast, Lunch, multiple daily Snacks, and Dinner with food items, optional portions, notes, and post-meal feelings (`Good`, `Fine`, `Bloated`, `Heartburn`, `Tired`, `Still hungry`).
