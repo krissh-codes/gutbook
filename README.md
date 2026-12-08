@@ -1,17 +1,64 @@
-# gutbook
+# GutBook
 
-A new Flutter project.
+An offline-first Flutter food and gut diary app for Android. Log meals, portions, post-meal feelings, and daily water intake locally, review past days, and export a clean PDF summary for doctor visits.
+
+## Features
+
+- **Today Diary**: Log Breakfast, Lunch, multiple daily Snacks, and Dinner with food items, optional portions, notes, and post-meal feelings (`Good`, `Fine`, `Bloated`, `Heartburn`, `Tired`, `Still hungry`).
+- **Water Tracking**: Track daily water intake (default target: 8 glasses).
+- **History**: Browse past days' entries and add or edit meals for any date.
+- **Doctor PDF Export**: Build an A4 food diary report with configurable lookback range and toggles for portions, feelings, water intake, and notes. Save to Android Downloads or share directly.
+- **Swipeable Navigation**: Docked bottom navigation bar with swipeable tab transitions (`Today`, `History`, `Doctor`) and a quick-add `+` action for logging meals.
+- **Daily Reminders**: Local notification check-ins scheduled at 10:00 AM, 12:00 PM, 2:00 PM, 6:00 PM, and 10:00 PM.
+- **Offline Storage**: All data is stored locally on-device in SQLite (`sqflite`)—no account or internet connection required.
+
+## Tech Stack
+
+- **Framework**: Flutter (Dart SDK `^3.12.2`)
+- **Database**: `sqflite` (with `sqflite_common_ffi` for unit tests)
+- **PDF & Sharing**: `pdf`, `share_plus`, `open_filex`
+- **Notifications**: `flutter_local_notifications`, `timezone`, `flutter_timezone`
+- **Typography**: `Fredoka` (and `Nunito-Italic`) bundled under `assets/fonts/`
+
+## Project Structure
+
+```text
+lib/
+├── core/
+│   ├── db/              # SQLite database setup (GutBookDatabase)
+│   ├── notifications/   # Local daily reminder scheduling (NotificationService)
+│   └── utils/           # Date key & formatting helpers
+├── data/
+│   └── repositories/    # DiaryRepository for meals, water logs, and reminder slots
+├── domain/
+│   └── models/          # MealEntry, FoodItem, FeelingType, WaterLog, DayDiary
+├── ui/
+│   ├── core/            # AppColors, AppTheme, shared icons & widgets
+│   └── features/
+│       ├── shell/       # GutBookShell (PageView + docked bottom bar)
+│       ├── today/       # TodayScreen & TodayViewModel
+│       ├── history/     # HistoryScreen & HistoryViewModel
+│       ├── log_meal/    # LogMealSheet modal for adding/editing meals
+│       └── doctor/      # DoctorScreen, DoctorViewModel, PDF builder & Downloads saver
+└── main.dart
+```
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
+1. **Install dependencies**
 
-A few resources to get you started if this is your first Flutter project:
+   ```sh
+   flutter pub get
+   ```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+2. **Run the app**
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+   ```sh
+   flutter run
+   ```
+
+3. **Run tests**
+
+   ```sh
+   flutter test
+   ```
