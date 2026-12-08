@@ -52,7 +52,11 @@ void main() {
     expect(find.text('Today'), findsWidgets);
     expect(find.text('0-day streak'), findsOneWidget);
     expect(find.text('0 of 8 glasses'), findsOneWidget);
-    expect(find.text('Nothing yet. Tap + when you eat.'), findsNWidgets(4));
+    expect(find.text('Nothing yet. Tap + when you eat.'), findsNWidgets(3));
+    expect(
+      find.text('Nothing yet. Tap + for snacks or random foods.'),
+      findsOneWidget,
+    );
 
     // Verify bottom navbar stays pinned to bottom while scrolling Today
     final navRectBefore = tester.getRect(find.byKey(const Key('nav_add_button')));
@@ -87,6 +91,29 @@ void main() {
     // Verify Today updated with logged meal and 1-day streak
     expect(find.text('Chapati · 2'), findsOneWidget);
     expect(find.text('1-day streak'), findsOneWidget);
+
+    // Log two snacks on the same day and verify both remain visible
+    await tester.tap(find.text('Snack'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Almonds');
+    await tester.enterText(find.byType(TextField).at(1), '10');
+    await tester.ensureVisible(find.text('Save to diary'));
+    await tester.tap(find.text('Save to diary'));
+    await pumpUntilFound(tester, find.text('Almonds · 10'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Add another snack or random food'));
+    await tester.tap(find.text('Add another snack or random food'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Banana');
+    await tester.enterText(find.byType(TextField).at(1), '1');
+    await tester.ensureVisible(find.text('Save to diary'));
+    await tester.tap(find.text('Save to diary'));
+    await pumpUntilFound(tester, find.text('Banana · 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Almonds · 10'), findsOneWidget);
+    expect(find.text('Banana · 1'), findsOneWidget);
 
     // Switch to History tab and verify sliding navbar pill moves right
     final pillToday = tester.getRect(find.byKey(const Key('nav_active_pill')));

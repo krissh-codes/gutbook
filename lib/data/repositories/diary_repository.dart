@@ -12,13 +12,9 @@ class DiaryRepository extends ChangeNotifier {
     final meals = await getMealsInRange(dateKey, dateKey);
     final waterMap = await getWaterLogsInRange(dateKey, dateKey);
 
-    final mealsByType = <MealType, MealEntry>{
-      for (final meal in meals) meal.mealType: meal,
-    };
-
     return DayDiary(
       dateKey: dateKey,
-      mealsByType: mealsByType,
+      meals: meals,
       waterLog: waterMap[dateKey] ?? WaterLog(dateKey: dateKey, glasses: 0),
     );
   }
@@ -153,21 +149,25 @@ class DiaryRepository extends ChangeNotifier {
         .toList();
 
     final savedId = await db.transaction((txn) async {
-      // Check if another meal already occupies (dateKey, mealType)
-      final conflictRows = await txn.query(
-        'meals',
-        columns: ['id'],
-        where: 'date_key = ? AND meal_type = ?',
-        whereArgs: [dateKey, mealType.key],
-        limit: 1,
-      );
-      final conflictId =
-          conflictRows.isNotEmpty ? conflictRows.first['id']! as int : null;
+      // Breakfast, Lunch, and Dinner stay single-slot per day; Snacks allow multiple entries.
+      final isSingleSlotType = mealType != MealType.snack;
+      int? conflictId;
+      if (isSingleSlotType) {
+        final conflictRows = await txn.query(
+          'meals',
+          columns: ['id'],
+          where: 'date_key = ? AND meal_type = ?',
+          whereArgs: [dateKey, mealType.key],
+          limit: 1,
+        );
+        conflictId =
+            conflictRows.isNotEmpty ? conflictRows.first['id']! as int : null;
+      }
 
       int targetMealId;
       if (existingMealId != null) {
         if (conflictId != null && conflictId != existingMealId) {
-          // Moving edited meal onto a slot that already has an entry: replace conflict
+          // Moving edited meal onto an occupied single-slot meal: replace conflict
           await txn.delete('meals', where: 'id = ?', whereArgs: [conflictId]);
         }
         await txn.update(

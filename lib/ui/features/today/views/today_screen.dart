@@ -108,17 +108,27 @@ class TodayScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 for (final type in MealType.values) ...[
-                  if (diary?.mealsByType[type] case final meal?)
-                    _LoggedMealCard(
-                      meal: meal,
-                      onTap: () => onEditMeal(meal),
-                    )
-                  else
+                  if ((diary?.mealsForType(type) ?? const <MealEntry>[]).isNotEmpty) ...[
+                    for (final meal in diary!.mealsForType(type)) ...[
+                      _LoggedMealCard(
+                        meal: meal,
+                        onTap: () => onEditMeal(meal),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (type == MealType.snack) ...[
+                      _AddAnotherSnackCard(
+                        onTap: () => onAddMealForType(MealType.snack),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  ] else ...[
                     _UnloggedMealCard(
                       mealType: type,
                       onTap: () => onAddMealForType(type),
                     ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
+                  ],
                 ],
               ],
             ),
@@ -357,9 +367,43 @@ class _UnloggedMealCard extends StatelessWidget {
             Text(mealType.label, style: textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(
-              'Nothing yet. Tap + when you eat.',
+              mealType == MealType.snack
+                  ? 'Nothing yet. Tap + for snacks or random foods.'
+                  : 'Nothing yet. Tap + when you eat.',
               style: textTheme.bodyMedium?.copyWith(
                 color: AppColors.mutedInk,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddAnotherSnackCard extends StatelessWidget {
+  const _AddAnotherSnackCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return SizedBox(
+      width: double.infinity,
+      child: DashedBorderCard(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        onTap: onTap,
+        child: Row(
+          children: [
+            const Icon(Icons.add, size: 19, color: AppColors.mutedInk),
+            const SizedBox(width: 8),
+            Text(
+              'Add another snack or random food',
+              style: textTheme.bodyMedium?.copyWith(
+                color: AppColors.mutedInk,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],

@@ -392,7 +392,9 @@ class _DaySummaryCard extends StatelessWidget {
                             Row(
                               children: [
                                 Text(
-                                  meal.mealType.label,
+                                  meal.mealType == MealType.snack
+                                      ? '${meal.mealType.label} (${DateKey.formatTimeLower(meal.loggedAt)})'
+                                      : meal.mealType.label,
                                   style: textTheme.bodySmall?.copyWith(
                                     color: AppColors.mutedInk,
                                     fontWeight: FontWeight.w600,

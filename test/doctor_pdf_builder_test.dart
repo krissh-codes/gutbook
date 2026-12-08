@@ -7,7 +7,7 @@ import 'package:gutbook/ui/features/doctor/view_models/doctor_view_model.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('builds valid non-empty PDF bytes using bundled Poppins fonts', () async {
+  test('builds valid non-empty PDF bytes using bundled Fredoka fonts', () async {
     final report = DoctorReportData(
       lookbackDays: 7,
       startDate: DateTime(2026, 12, 2),

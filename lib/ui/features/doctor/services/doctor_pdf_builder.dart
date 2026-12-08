@@ -15,9 +15,9 @@ class DoctorPdfBuilder {
   }) async {
     pw.ThemeData? theme;
     if (useBundledFonts) {
-      final regularData = await rootBundle.load('assets/fonts/Poppins-Regular.ttf');
-      final boldData = await rootBundle.load('assets/fonts/Poppins-Bold.ttf');
-      final italicData = await rootBundle.load('assets/fonts/Poppins-Italic.ttf');
+      final regularData = await rootBundle.load('assets/fonts/Fredoka-Regular.ttf');
+      final boldData = await rootBundle.load('assets/fonts/Fredoka-Bold.ttf');
+      final italicData = await rootBundle.load('assets/fonts/Nunito-Italic.ttf');
       theme = pw.ThemeData.withFont(
         base: pw.Font.ttf(regularData),
         bold: pw.Font.ttf(boldData),
@@ -108,8 +108,13 @@ class DoctorPdfBuilder {
           for (final section in report.sections) {
             final dateLabel = DateKey.formatDayMonthShort(section.date);
             var isFirstRowOfDay = true;
+            final hasMultipleSnacks =
+                section.meals.where((m) => m.mealType == MealType.snack).length > 1;
 
             for (final meal in section.meals) {
+              final mealLabel = (hasMultipleSnacks && meal.mealType == MealType.snack)
+                  ? '${meal.mealType.label} (${DateKey.formatTimeLower(meal.loggedAt)})'
+                  : meal.mealType.label;
               final foods = meal.foods.isEmpty
                   ? [const FoodItem(id: 0, name: '-', portion: '', sortOrder: 0)]
                   : meal.foods;
@@ -137,7 +142,7 @@ class DoctorPdfBuilder {
                         bold: isFirstRowOfDay,
                       ),
                       _bodyCell(
-                        isFirstFoodOfMeal ? meal.mealType.label : '',
+                        isFirstFoodOfMeal ? mealLabel : '',
                         muted,
                       ),
                       _bodyCell(food.name, ink),

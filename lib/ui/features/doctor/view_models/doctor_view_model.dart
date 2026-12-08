@@ -110,7 +110,11 @@ class DoctorViewModel extends ChangeNotifier {
 
     final sections = sortedKeys.map((key) {
       final dayMeals = mealsByDate[key]!
-        ..sort((a, b) => a.mealType.sortOrder.compareTo(b.mealType.sortOrder));
+        ..sort((a, b) {
+          final byType = a.mealType.sortOrder.compareTo(b.mealType.sortOrder);
+          if (byType != 0) return byType;
+          return a.loggedAt.compareTo(b.loggedAt);
+        });
       return DoctorDaySection(
         dateKey: key,
         date: DateKey.parse(key),

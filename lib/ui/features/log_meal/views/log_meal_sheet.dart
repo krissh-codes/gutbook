@@ -116,10 +116,10 @@ class _LogMealSheetState extends State<LogMealSheet> {
 
   MealType _guessMealTypeForTime(DateTime dt) {
     final hour = dt.hour;
-    if (hour < 11) return MealType.breakfast;
-    if (hour < 15) return MealType.lunch;
-    if (hour < 19) return MealType.snack;
-    return MealType.dinner;
+    if (hour >= 5 && hour < 11) return MealType.breakfast;
+    if (hour >= 12 && hour < 15) return MealType.lunch;
+    if (hour >= 19 && hour < 23) return MealType.dinner;
+    return MealType.snack;
   }
 
   Future<void> _loadSuggestions() async {
@@ -131,20 +131,16 @@ class _LogMealSheetState extends State<LogMealSheet> {
   }
 
   Future<void> _selectFirstUnloggedSlotIfNeeded() async {
+    if (_selectedMealType == MealType.snack) return;
     final diary = await widget.repository.getDayDiary(
       DateKey.fromDate(_selectedDate),
     );
     if (!mounted) return;
-    if (!diary.mealsByType.containsKey(_selectedMealType)) return;
+    if (diary.singleMealForType(_selectedMealType) == null) return;
 
-    final unlogged = MealType.values
-        .where((t) => !diary.mealsByType.containsKey(t))
-        .toList();
-    if (unlogged.isNotEmpty) {
-      setState(() {
-        _selectedMealType = unlogged.first;
-      });
-    }
+    setState(() {
+      _selectedMealType = MealType.snack;
+    });
   }
 
   @override

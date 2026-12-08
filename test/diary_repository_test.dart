@@ -42,7 +42,7 @@ void main() {
 
     final day = await repo.getDayDiary(dateKey);
     expect(day.isLogged, isTrue);
-    final breakfast = day.mealsByType[MealType.breakfast]!;
+    final breakfast = day.singleMealForType(MealType.breakfast)!;
     expect(breakfast.id, mealId);
     expect(breakfast.foods.length, 2);
     expect(breakfast.foods[0].displayLabel, 'Poha · 1 bowl');
@@ -60,13 +60,55 @@ void main() {
     );
 
     final updated = await repo.getDayDiary(dateKey);
-    expect(updated.mealsByType[MealType.breakfast]!.foods.length, 1);
-    expect(updated.mealsByType[MealType.breakfast]!.foods.first.name, 'Idli');
-    expect(updated.mealsByType[MealType.breakfast]!.feeling, FeelingType.good);
+    final updatedBreakfast = updated.singleMealForType(MealType.breakfast)!;
+    expect(updatedBreakfast.foods.length, 1);
+    expect(updatedBreakfast.foods.first.name, 'Idli');
+    expect(updatedBreakfast.feeling, FeelingType.good);
 
     await repo.deleteMeal(mealId);
     final afterDelete = await repo.getDayDiary(dateKey);
     expect(afterDelete.isLogged, isFalse);
+  });
+
+  test('allows multiple snacks / random foods on the same day without overwriting', () async {
+    const dateKey = '2026-12-08';
+    final snack1Id = await repo.saveMeal(
+      dateKey: dateKey,
+      mealType: MealType.snack,
+      loggedAt: DateTime(2026, 12, 8, 11, 15),
+      foods: const [FoodItemDraft(name: 'Almonds', portion: '10')],
+      feeling: FeelingType.good,
+    );
+    final snack2Id = await repo.saveMeal(
+      dateKey: dateKey,
+      mealType: MealType.snack,
+      loggedAt: DateTime(2026, 12, 8, 17, 0),
+      foods: const [FoodItemDraft(name: 'Banana', portion: '1')],
+      feeling: FeelingType.fine,
+    );
+
+    expect(snack1Id, isNot(snack2Id));
+    final day = await repo.getDayDiary(dateKey);
+    final snacks = day.mealsForType(MealType.snack);
+    expect(snacks.length, 2);
+    expect(snacks[0].foods.first.name, 'Almonds');
+    expect(snacks[1].foods.first.name, 'Banana');
+
+    // Editing first snack updates only first snack
+    await repo.saveMeal(
+      dateKey: dateKey,
+      mealType: MealType.snack,
+      loggedAt: DateTime(2026, 12, 8, 11, 15),
+      foods: const [FoodItemDraft(name: 'Walnuts', portion: '6')],
+      feeling: FeelingType.good,
+      existingMealId: snack1Id,
+    );
+
+    final afterEdit = await repo.getDayDiary(dateKey);
+    final editedSnacks = afterEdit.mealsForType(MealType.snack);
+    expect(editedSnacks.length, 2);
+    expect(editedSnacks[0].foods.first.name, 'Walnuts');
+    expect(editedSnacks[1].foods.first.name, 'Banana');
   });
 
   test('logs water glasses and clamps range', () async {

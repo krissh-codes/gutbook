@@ -414,8 +414,8 @@ class _PreviewTableHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const headerStyle = TextStyle(
-      fontFamily: 'Poppins',
-      fontSize: 11,
+      fontFamily: 'Fredoka',
+      fontSize: 11.5,
       fontWeight: FontWeight.w600,
       color: AppColors.mutedInk,
     );
@@ -448,8 +448,13 @@ class _PreviewDayRows extends StatelessWidget {
     final dateText = DateKey.formatDayMonthShort(section.date);
     final rows = <Widget>[];
     var isFirstDayRow = true;
+    final hasMultipleSnacks =
+        section.meals.where((m) => m.mealType == MealType.snack).length > 1;
 
     for (final meal in section.meals) {
+      final mealLabel = (hasMultipleSnacks && meal.mealType == MealType.snack)
+          ? '${meal.mealType.label}\n${DateKey.formatTimeLower(meal.loggedAt)}'
+          : meal.mealType.label;
       final foods = meal.foods.isEmpty
           ? [const FoodItem(id: 0, name: '-', portion: '', sortOrder: 0)]
           : meal.foods;
@@ -479,7 +484,7 @@ class _PreviewDayRows extends StatelessWidget {
                 Expanded(
                   flex: 18,
                   child: Text(
-                    isFirstMealRow ? meal.mealType.label : '',
+                    isFirstMealRow ? mealLabel : '',
                     style: const TextStyle(
                       fontSize: 11,
                       color: AppColors.mutedInk,

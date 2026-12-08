@@ -7,7 +7,7 @@ class GutBookDatabase {
     this._customPath,
   });
 
-  static const int _version = 1;
+  static const int _version = 2;
   static const String _dbName = 'gutbook.db';
 
   final DatabaseFactory? _databaseFactory;
@@ -36,8 +36,42 @@ class GutBookDatabase {
           await _createSchema(db);
           await _seedNotificationSlots(db);
         },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await _migrateV1ToV2(db);
+          }
+        },
       ),
     );
+  }
+
+  Future<void> _migrateV1ToV2(Database db) async {
+    await db.execute('PRAGMA foreign_keys = OFF');
+    try {
+      await db.transaction((txn) async {
+        await txn.execute('''
+          CREATE TABLE meals_v2 (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date_key TEXT NOT NULL,
+            meal_type TEXT NOT NULL,
+            logged_at INTEGER NOT NULL,
+            feeling TEXT,
+            notes TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+          )
+        ''');
+        await txn.execute('''
+          INSERT INTO meals_v2 (id, date_key, meal_type, logged_at, feeling, notes, created_at, updated_at)
+          SELECT id, date_key, meal_type, logged_at, feeling, notes, created_at, updated_at FROM meals
+        ''');
+        await txn.execute('DROP TABLE meals');
+        await txn.execute('ALTER TABLE meals_v2 RENAME TO meals');
+        await txn.execute('CREATE INDEX idx_meals_date_key ON meals(date_key)');
+      });
+    } finally {
+      await db.execute('PRAGMA foreign_keys = ON');
+    }
   }
 
   Future<void> _createSchema(Database db) async {
@@ -50,8 +84,7 @@ class GutBookDatabase {
         feeling TEXT,
         notes TEXT,
         created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL,
-        UNIQUE(date_key, meal_type)
+        updated_at INTEGER NOT NULL
       )
     ''');
 

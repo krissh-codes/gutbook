@@ -118,19 +118,34 @@ class WaterLog {
 class DayDiary {
   const DayDiary({
     required this.dateKey,
-    required this.mealsByType,
+    required this.meals,
     required this.waterLog,
   });
 
   final String dateKey;
-  final Map<MealType, MealEntry> mealsByType;
+  final List<MealEntry> meals;
   final WaterLog waterLog;
 
-  bool get isLogged => mealsByType.isNotEmpty;
+  bool get isLogged => meals.isNotEmpty;
+
+  List<MealEntry> mealsForType(MealType type) {
+    final matching = meals.where((m) => m.mealType == type).toList()
+      ..sort((a, b) => a.loggedAt.compareTo(b.loggedAt));
+    return matching;
+  }
+
+  MealEntry? singleMealForType(MealType type) {
+    final matching = mealsForType(type);
+    return matching.isEmpty ? null : matching.first;
+  }
 
   List<MealEntry> get orderedMeals {
-    final list = mealsByType.values.toList()
-      ..sort((a, b) => a.mealType.sortOrder.compareTo(b.mealType.sortOrder));
+    final list = List<MealEntry>.from(meals)
+      ..sort((a, b) {
+        final byType = a.mealType.sortOrder.compareTo(b.mealType.sortOrder);
+        if (byType != 0) return byType;
+        return a.loggedAt.compareTo(b.loggedAt);
+      });
     return list;
   }
 }
