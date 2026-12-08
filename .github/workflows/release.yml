@@ -1,0 +1,207 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version (e.g. 1.0.1). Leave blank to auto-resolve from pubspec.yaml and git tags."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and Release Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Resolve release tag and version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+
+          PUBSPEC_RAW="$(grep -E '^version:' pubspec.yaml | head -n1 | awk '{print $2}' | tr -d "'\"")"
+          if [ -z "${PUBSPEC_RAW}" ]; then
+            echo "Could not read version from pubspec.yaml" >&2
+            exit 1
+          fi
+
+          PUBSPEC_NAME="${PUBSPEC_RAW%%+*}"
+          if [[ "${PUBSPEC_RAW}" == *"+"* ]]; then
+            PUBSPEC_BUILD="${PUBSPEC_RAW##*+}"
+          else
+            PUBSPEC_BUILD="1"
+          fi
+
+          if [ -n "${INPUT_VERSION}" ]; then
+            VERSION="${INPUT_VERSION#v}"
+            TAG="v${VERSION}"
+            if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+              echo "Tag ${TAG} already exists." >&2
+              exit 1
+            fi
+          else
+            LATEST_TAG="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1 || true)"
+
+            if [ -z "${LATEST_TAG}" ]; then
+              VERSION="${PUBSPEC_NAME}"
+            else
+              LATEST_VER="${LATEST_TAG#v}"
+              HIGHEST="$(printf '%s\n%s\n' "${PUBSPEC_NAME}" "${LATEST_VER}" | sort -V | tail -n1)"
+              if [ "${PUBSPEC_NAME}" != "${LATEST_VER}" ] && [ "${HIGHEST}" = "${PUBSPEC_NAME}" ] && ! git rev-parse -q --verify "refs/tags/v${PUBSPEC_NAME}" >/dev/null; then
+                VERSION="${PUBSPEC_NAME}"
+              else
+                IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST_VER}"
+                PATCH=$((PATCH + 1))
+                VERSION="${MAJOR}.${MINOR}.${PATCH}"
+              fi
+            fi
+
+            while git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; do
+              IFS='.' read -r MAJOR MINOR PATCH <<< "${VERSION}"
+              PATCH=$((PATCH + 1))
+              VERSION="${MAJOR}.${MINOR}.${PATCH}"
+            done
+            TAG="v${VERSION}"
+          fi
+
+          BUILD_NUMBER=$((PUBSPEC_BUILD + RUN_NUMBER - 1))
+
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "build_number=${BUILD_NUMBER}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved release ${TAG} (versionName=${VERSION}, versionCode=${BUILD_NUMBER})"
+
+      - name: Configure Android release signing
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "${KEYSTORE_B64}" ]; then
+            if [ -z "${KEYSTORE_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ] || [ -z "${KEY_PASSWORD}" ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 is set, but ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, or ANDROID_KEY_PASSWORD is missing."
+              exit 1
+            fi
+
+            printf '%s' "${KEYSTORE_B64}" | tr -d '\n\r ' | base64 --decode > android/app/release-keystore.jks
+            {
+              printf 'storePassword=%s\n' "${KEYSTORE_PASSWORD}"
+              printf 'keyPassword=%s\n' "${KEY_PASSWORD}"
+              printf 'keyAlias=%s\n' "${KEY_ALIAS}"
+              printf 'storeFile=release-keystore.jks\n'
+            } > android/key.properties
+
+            echo "signed=true" >> "${GITHUB_OUTPUT}"
+            echo "Configured release keystore signing."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not configured; falling back to debug signing."
+            echo "signed=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Build universal release APK
+        id: build
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+        run: |
+          set -euo pipefail
+
+          flutter build apk --release \
+            --build-name="${VERSION}" \
+            --build-number="${BUILD_NUMBER}"
+
+          mkdir -p dist
+          APK_PATH="dist/gutbook-${TAG}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "${APK_PATH}"
+          SHA256="$(sha256sum "${APK_PATH}" | awk '{print $1}')"
+
+          echo "apk_path=${APK_PATH}" >> "${GITHUB_OUTPUT}"
+          echo "sha256=${SHA256}" >> "${GITHUB_OUTPUT}"
+
+      - name: Clean up signing files
+        if: always()
+        run: rm -f android/key.properties android/app/release-keystore.jks
+
+      - name: Create git tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          APK_PATH: ${{ steps.build.outputs.apk_path }}
+          SHA256: ${{ steps.build.outputs.sha256 }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "${TAG}" -m "Release ${TAG}"
+          git push origin "${TAG}"
+
+          if [ "${SIGNED}" = "true" ]; then
+            SIGNING_NOTE="Release keystore signed"
+          else
+            SIGNING_NOTE="Debug signed (release keystore secrets not yet configured)"
+          fi
+
+          NOTES="$(printf '**Android Universal APK** (`%s`, build `%s`)\n- Signing: %s\n- SHA-256: `%s`' "${VERSION}" "${BUILD_NUMBER}" "${SIGNING_NOTE}" "${SHA256}")"
+
+          gh release create "${TAG}" "${APK_PATH}" \
+            --title "GutBook ${TAG}" \
+            --notes "${NOTES}" \
+            --generate-notes
