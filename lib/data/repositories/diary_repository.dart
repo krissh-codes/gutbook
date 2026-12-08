@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:gutbook/core/db/gutbook_database.dart';
+import 'package:gutbook/data/services/backup_service.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -294,5 +295,165 @@ class DiaryRepository extends ChangeNotifier {
           ),
         )
         .toList();
+  }
+
+  Future<BackupPayload> exportBackup() async {
+    final db = await _database.database;
+    final mealRows = await db.query(
+      'meals',
+      orderBy: 'date_key ASC, logged_at ASC',
+    );
+    final meals = mealRows.isEmpty
+        ? const <MealEntry>[]
+        : await _hydrateMeals(db, mealRows);
+
+    final mealMetaById = <int, Map<String, Object?>>{
+      for (final row in mealRows) row['id']! as int: row,
+    };
+
+    final mealRecords = meals.map((meal) {
+      final raw = mealMetaById[meal.id];
+      return BackupMealRecord(
+        dateKey: meal.dateKey,
+        mealType: meal.mealType,
+        loggedAtMs: meal.loggedAt.millisecondsSinceEpoch,
+        foods: meal.foods
+            .map((f) => FoodItemDraft(name: f.name, portion: f.portion))
+            .toList(),
+        feeling: meal.feeling,
+        notes: meal.notes,
+        createdAtMs: raw?['created_at'] as int?,
+        updatedAtMs: raw?['updated_at'] as int?,
+      );
+    }).toList();
+
+    final waterRows = await db.query(
+      'water_logs',
+      orderBy: 'date_key ASC',
+    );
+    final waterRecords = waterRows
+        .map(
+          (row) => BackupWaterRecord(
+            dateKey: row['date_key']! as String,
+            glasses: row['glasses']! as int,
+            targetGlasses: row['target_glasses']! as int,
+            updatedAtMs: row['updated_at'] as int?,
+          ),
+        )
+        .toList();
+
+    return BackupPayload(
+      schemaVersion: BackupPayload.currentSchemaVersion,
+      exportedAtIso: DateTime.now().toIso8601String(),
+      meals: mealRecords,
+      waterLogs: waterRecords,
+    );
+  }
+
+  Future<BackupImportSummary> importBackup(
+    BackupPayload payload, {
+    required BackupImportMode mode,
+  }) async {
+    final db = await _database.database;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    var importedMeals = 0;
+    var skippedMeals = 0;
+    var importedWaterDays = 0;
+
+    await db.transaction((txn) async {
+      if (mode == BackupImportMode.replace) {
+        await txn.delete('food_items');
+        await txn.delete('meals');
+        await txn.delete('water_logs');
+      }
+
+      for (final meal in payload.meals) {
+        if (mode == BackupImportMode.merge) {
+          if (meal.mealType != MealType.snack) {
+            final existing = await txn.query(
+              'meals',
+              columns: ['id'],
+              where: 'date_key = ? AND meal_type = ?',
+              whereArgs: [meal.dateKey, meal.mealType.key],
+              limit: 1,
+            );
+            if (existing.isNotEmpty) {
+              skippedMeals++;
+              continue;
+            }
+          } else {
+            final existingSnack = await txn.query(
+              'meals',
+              columns: ['id'],
+              where: 'date_key = ? AND meal_type = ? AND logged_at = ?',
+              whereArgs: [meal.dateKey, meal.mealType.key, meal.loggedAtMs],
+              limit: 1,
+            );
+            if (existingSnack.isNotEmpty) {
+              skippedMeals++;
+              continue;
+            }
+          }
+        } else if (meal.mealType != MealType.snack) {
+          // Even in replace mode, guard against duplicate single-slot meals in file
+          await txn.delete(
+            'meals',
+            where: 'date_key = ? AND meal_type = ?',
+            whereArgs: [meal.dateKey, meal.mealType.key],
+          );
+        }
+
+        final mealId = await txn.insert('meals', {
+          'date_key': meal.dateKey,
+          'meal_type': meal.mealType.key,
+          'logged_at': meal.loggedAtMs,
+          'feeling': meal.feeling?.key,
+          'notes': meal.notes,
+          'created_at': meal.createdAtMs ?? nowMs,
+          'updated_at': meal.updatedAtMs ?? nowMs,
+        });
+
+        for (var i = 0; i < meal.foods.length; i++) {
+          await txn.insert('food_items', {
+            'meal_id': mealId,
+            'name': meal.foods[i].name,
+            'portion': meal.foods[i].portion,
+            'sort_order': i,
+          });
+        }
+        importedMeals++;
+      }
+
+      for (final water in payload.waterLogs) {
+        if (mode == BackupImportMode.merge) {
+          final existing = await txn.query(
+            'water_logs',
+            columns: ['date_key'],
+            where: 'date_key = ?',
+            whereArgs: [water.dateKey],
+            limit: 1,
+          );
+          if (existing.isNotEmpty) continue;
+        }
+        await txn.insert(
+          'water_logs',
+          {
+            'date_key': water.dateKey,
+            'glasses': water.glasses,
+            'target_glasses': water.targetGlasses,
+            'updated_at': water.updatedAtMs ?? nowMs,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        importedWaterDays++;
+      }
+    });
+
+    notifyListeners();
+    return BackupImportSummary(
+      importedMeals: importedMeals,
+      skippedMeals: skippedMeals,
+      importedWaterDays: importedWaterDays,
+    );
   }
 }

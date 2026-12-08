@@ -133,6 +133,7 @@ void main() {
     final pillDoctor = tester.getRect(find.byKey(const Key('nav_active_pill')));
     expect(pillDoctor.left, greaterThan(pillHistory.left));
     expect(find.text('Show your doctor'), findsOneWidget);
+    expect(find.byKey(const Key('doctor_backup_button')), findsOneWidget);
     expect(find.text('My food diary'), findsOneWidget);
     expect(find.text('Save PDF'), findsOneWidget);
 

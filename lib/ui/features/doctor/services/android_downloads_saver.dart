@@ -4,8 +4,8 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-class SavedPdfResult {
-  const SavedPdfResult({
+class SavedFileResult {
+  const SavedFileResult({
     required this.displayLocation,
     this.uri,
     this.path,
@@ -23,20 +23,33 @@ class AndroidDownloadsSaver {
     'dev.krissh.gutbook/downloads',
   );
 
-  static Future<SavedPdfResult> savePdf({
+  static Future<SavedFileResult> savePdf({
     required String fileName,
+    required Uint8List bytes,
+  }) {
+    return saveFile(
+      fileName: fileName,
+      mimeType: 'application/pdf',
+      bytes: bytes,
+    );
+  }
+
+  static Future<SavedFileResult> saveFile({
+    required String fileName,
+    required String mimeType,
     required Uint8List bytes,
   }) async {
     if (Platform.isAndroid) {
       final result = await _channel.invokeMapMethod<String, dynamic>(
-        'savePdfToDownloads',
+        'saveFileToDownloads',
         <String, dynamic>{
           'fileName': fileName,
+          'mimeType': mimeType,
           'bytes': bytes,
         },
       );
       if (result != null) {
-        return SavedPdfResult(
+        return SavedFileResult(
           displayLocation:
               result['displayLocation'] as String? ?? 'Downloads/$fileName',
           uri: result['uri'] as String?,
@@ -48,13 +61,20 @@ class AndroidDownloadsSaver {
     final dir = await getApplicationDocumentsDirectory();
     final file = File(p.join(dir.path, fileName));
     await file.writeAsBytes(bytes, flush: true);
-    return SavedPdfResult(
+    return SavedFileResult(
       displayLocation: file.path,
       path: file.path,
     );
   }
 
-  static Future<void> openSavedPdf(SavedPdfResult saved) async {
+  static Future<String?> pickBackupJson() async {
+    if (Platform.isAndroid) {
+      return _channel.invokeMethod<String>('pickBackupJson');
+    }
+    return null;
+  }
+
+  static Future<void> openSavedPdf(SavedFileResult saved) async {
     if (saved.uri != null && Platform.isAndroid) {
       await _channel.invokeMethod<bool>(
         'openPdfUri',
