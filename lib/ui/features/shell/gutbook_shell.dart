@@ -79,6 +79,7 @@ class _GutBookShellState extends State<GutBookShell> {
       initialMealType: mealType,
       initialDate: date,
       existingMeal: existingMeal,
+      nowProvider: widget.nowProvider,
     );
   }
 

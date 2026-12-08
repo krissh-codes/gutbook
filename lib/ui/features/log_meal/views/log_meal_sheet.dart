@@ -13,12 +13,14 @@ class LogMealSheet extends StatefulWidget {
     this.initialMealType,
     this.initialDate,
     this.existingMeal,
+    this.nowProvider,
   });
 
   final DiaryRepository repository;
   final MealType? initialMealType;
   final DateTime? initialDate;
   final MealEntry? existingMeal;
+  final DateTime Function()? nowProvider;
 
   static Future<void> show(
     BuildContext context, {
@@ -26,6 +28,7 @@ class LogMealSheet extends StatefulWidget {
     MealType? initialMealType,
     DateTime? initialDate,
     MealEntry? existingMeal,
+    DateTime Function()? nowProvider,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -41,6 +44,7 @@ class LogMealSheet extends StatefulWidget {
         initialMealType: initialMealType,
         initialDate: initialDate,
         existingMeal: existingMeal,
+        nowProvider: nowProvider,
       ),
     );
   }
@@ -78,11 +82,13 @@ class _LogMealSheetState extends State<LogMealSheet> {
   late final TextEditingController _notesController;
   List<FoodItemDraft> _recentSuggestions = const [];
 
+  DateTime _now() => (widget.nowProvider ?? DateTime.now)();
+
   @override
   void initState() {
     super.initState();
     final existing = widget.existingMeal;
-    final now = DateTime.now();
+    final now = _now();
 
     if (existing != null) {
       _editingMealId = existing.id;
@@ -196,7 +202,7 @@ class _LogMealSheetState extends State<LogMealSheet> {
   }
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
+    final now = _now();
     final today = DateTime(now.year, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
@@ -299,7 +305,7 @@ class _LogMealSheetState extends State<LogMealSheet> {
   }
 
   String _formatSelectedDate() {
-    final now = DateTime.now();
+    final now = _now();
     final todayKey = DateKey.fromDate(now);
     final selectedKey = DateKey.fromDate(_selectedDate);
     final short = DateKey.formatDayMonthShort(_selectedDate);
