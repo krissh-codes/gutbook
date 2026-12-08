@@ -1,0 +1,135 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gutbook/core/db/gutbook_database.dart';
+import 'package:gutbook/core/notifications/notification_service.dart';
+import 'package:gutbook/core/utils/date_utils.dart';
+import 'package:gutbook/data/repositories/diary_repository.dart';
+import 'package:gutbook/domain/models/diary_models.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
+
+void main() {
+  sqfliteFfiInit();
+
+  late GutBookDatabase db;
+  late DiaryRepository repo;
+
+  setUp(() async {
+    db = GutBookDatabase(
+      databaseFactory: databaseFactoryFfi,
+      customPath: inMemoryDatabasePath,
+    );
+    repo = DiaryRepository(database: db);
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  test('saves, retrieves, updates, and deletes meals with foods', () async {
+    const dateKey = '2026-12-08';
+    final mealId = await repo.saveMeal(
+      dateKey: dateKey,
+      mealType: MealType.breakfast,
+      loggedAt: DateTime(2026, 12, 8, 8, 15),
+      foods: const [
+        FoodItemDraft(name: 'Poha', portion: '1 bowl'),
+        FoodItemDraft(name: 'Masala chai', portion: '1 cup'),
+      ],
+      feeling: FeelingType.fine,
+      notes: 'Light breakfast',
+    );
+
+    final day = await repo.getDayDiary(dateKey);
+    expect(day.isLogged, isTrue);
+    final breakfast = day.mealsByType[MealType.breakfast]!;
+    expect(breakfast.id, mealId);
+    expect(breakfast.foods.length, 2);
+    expect(breakfast.foods[0].displayLabel, 'Poha · 1 bowl');
+    expect(breakfast.feeling, FeelingType.fine);
+    expect(breakfast.notes, 'Light breakfast');
+
+    // Updating the same slot replaces foods cleanly
+    await repo.saveMeal(
+      dateKey: dateKey,
+      mealType: MealType.breakfast,
+      loggedAt: DateTime(2026, 12, 8, 8, 30),
+      foods: const [FoodItemDraft(name: 'Idli', portion: '3')],
+      feeling: FeelingType.good,
+      existingMealId: mealId,
+    );
+
+    final updated = await repo.getDayDiary(dateKey);
+    expect(updated.mealsByType[MealType.breakfast]!.foods.length, 1);
+    expect(updated.mealsByType[MealType.breakfast]!.foods.first.name, 'Idli');
+    expect(updated.mealsByType[MealType.breakfast]!.feeling, FeelingType.good);
+
+    await repo.deleteMeal(mealId);
+    final afterDelete = await repo.getDayDiary(dateKey);
+    expect(afterDelete.isLogged, isFalse);
+  });
+
+  test('logs water glasses and clamps range', () async {
+    const dateKey = '2026-12-08';
+    await repo.setWaterGlasses(dateKey, 5);
+    var day = await repo.getDayDiary(dateKey);
+    expect(day.waterLog.glasses, 5);
+
+    await repo.setWaterGlasses(dateKey, -2);
+    day = await repo.getDayDiary(dateKey);
+    expect(day.waterLog.glasses, 0);
+
+    await repo.setWaterGlasses(dateKey, 25);
+    day = await repo.getDayDiary(dateKey);
+    expect(day.waterLog.glasses, 20);
+  });
+
+  test('seeds 5 daily notification slots at 10, 12, 14, 18, 22', () async {
+    final slots = await repo.getNotificationSlots();
+    expect(slots.length, 5);
+    expect(slots.map((s) => s.hour).toList(), [10, 12, 14, 18, 22]);
+    expect(slots.every((s) => s.enabled && s.minute == 0), isTrue);
+  });
+
+  test('StreakCalculator handles active streaks and pre-breakfast continuation', () {
+    expect(
+      StreakCalculator.calculate(
+        loggedDateKeys: {'2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'},
+        todayKey: '2026-12-08',
+      ),
+      4,
+    );
+
+    // Not yet logged today, but logged through yesterday -> still active
+    expect(
+      StreakCalculator.calculate(
+        loggedDateKeys: {'2026-12-05', '2026-12-06', '2026-12-07'},
+        todayKey: '2026-12-08',
+      ),
+      3,
+    );
+
+    // Missed yesterday -> streak broken
+    expect(
+      StreakCalculator.calculate(
+        loggedDateKeys: {'2026-12-05', '2026-12-06'},
+        todayKey: '2026-12-08',
+      ),
+      0,
+    );
+  });
+
+  test('NotificationService.nextInstanceOfTime schedules today or tomorrow', () {
+    tz_data.initializeTimeZones();
+    final loc = tz.getLocation('Asia/Kolkata');
+    final now = tz.TZDateTime(loc, 2026, 12, 8, 13, 30);
+
+    final tenAm = NotificationService.nextInstanceOfTime(10, 0, now: now);
+    expect(tenAm.day, 9);
+    expect(tenAm.hour, 10);
+
+    final twoPm = NotificationService.nextInstanceOfTime(14, 0, now: now);
+    expect(twoPm.day, 8);
+    expect(twoPm.hour, 14);
+  });
+}

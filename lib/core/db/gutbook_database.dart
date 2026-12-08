@@ -1,0 +1,148 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+class GutBookDatabase {
+  GutBookDatabase({
+    this._databaseFactory,
+    this._customPath,
+  });
+
+  static const int _version = 1;
+  static const String _dbName = 'gutbook.db';
+
+  final DatabaseFactory? _databaseFactory;
+  final String? _customPath;
+
+  Database? _db;
+
+  Future<Database> get database async {
+    if (_db != null) return _db!;
+    _db = await _open();
+    return _db!;
+  }
+
+  Future<Database> _open() async {
+    final factory = _databaseFactory ?? databaseFactory;
+    final path = _customPath ?? p.join(await factory.getDatabasesPath(), _dbName);
+
+    return factory.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: _version,
+        onConfigure: (db) async {
+          await db.execute('PRAGMA foreign_keys = ON');
+        },
+        onCreate: (db, version) async {
+          await _createSchema(db);
+          await _seedNotificationSlots(db);
+        },
+      ),
+    );
+  }
+
+  Future<void> _createSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE meals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date_key TEXT NOT NULL,
+        meal_type TEXT NOT NULL,
+        logged_at INTEGER NOT NULL,
+        feeling TEXT,
+        notes TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        UNIQUE(date_key, meal_type)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE food_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        meal_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        portion TEXT NOT NULL,
+        sort_order INTEGER NOT NULL,
+        FOREIGN KEY (meal_id) REFERENCES meals(id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE water_logs (
+        date_key TEXT PRIMARY KEY,
+        glasses INTEGER NOT NULL,
+        target_glasses INTEGER NOT NULL DEFAULT 8,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE notification_slots (
+        id INTEGER PRIMARY KEY,
+        hour INTEGER NOT NULL,
+        minute INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+
+    await db.execute('CREATE INDEX idx_meals_date_key ON meals(date_key)');
+    await db.execute('CREATE INDEX idx_food_items_meal_id ON food_items(meal_id)');
+  }
+
+  Future<void> _seedNotificationSlots(Database db) async {
+    const slots = [
+      (
+        id: 101,
+        hour: 10,
+        minute: 0,
+        title: 'Morning check-in',
+        body: 'Did you log breakfast and your morning water?',
+      ),
+      (
+        id: 102,
+        hour: 12,
+        minute: 0,
+        title: 'Hydration check',
+        body: 'Time for a glass of water before lunch.',
+      ),
+      (
+        id: 103,
+        hour: 14,
+        minute: 0,
+        title: 'Lunch diary',
+        body: 'Log what you had for lunch and how your gut feels.',
+      ),
+      (
+        id: 104,
+        hour: 18,
+        minute: 0,
+        title: 'Evening check-in',
+        body: 'Had an evening snack or chai? Tap to log it.',
+      ),
+      (
+        id: 105,
+        hour: 22,
+        minute: 0,
+        title: 'Wrap up today',
+        body: 'Log dinner and finish your daily water count.',
+      ),
+    ];
+
+    for (final slot in slots) {
+      await db.insert('notification_slots', {
+        'id': slot.id,
+        'hour': slot.hour,
+        'minute': slot.minute,
+        'title': slot.title,
+        'body': slot.body,
+        'enabled': 1,
+      });
+    }
+  }
+
+  Future<void> close() async {
+    await _db?.close();
+    _db = null;
+  }
+}
