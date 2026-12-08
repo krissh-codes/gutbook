@@ -15,9 +15,11 @@ class DoctorScreen extends StatelessWidget {
   const DoctorScreen({
     super.key,
     required this.viewModel,
+    required this.onOpenBackup,
   });
 
   final DoctorViewModel viewModel;
+  final VoidCallback onOpenBackup;
 
   Future<void> _sharePdf(BuildContext context, DoctorReportData report) async {
     viewModel.setExporting(true);
@@ -97,7 +99,47 @@ class DoctorScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Show your doctor', style: textTheme.headlineLarge),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Show your doctor',
+                        style: textTheme.headlineLarge,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    NeoPillButton(
+                      key: const Key('doctor_backup_button'),
+                      color: AppColors.surface,
+                      selected: true,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      shadowOffset: const Offset(2, 2.5),
+                      onTap: onOpenBackup,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.save_alt_outlined,
+                            size: 16,
+                            color: AppColors.ink,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Backup',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.ink,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 Text(
                   'How far back?',

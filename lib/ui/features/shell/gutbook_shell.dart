@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
 import 'package:gutbook/ui/core/theme/app_colors.dart';
+import 'package:gutbook/ui/features/backup/views/backup_sheet.dart';
 import 'package:gutbook/ui/features/doctor/view_models/doctor_view_model.dart';
 import 'package:gutbook/ui/features/doctor/views/doctor_screen.dart';
 import 'package:gutbook/ui/features/history/view_models/history_view_model.dart';
@@ -116,7 +117,13 @@ class _GutBookShellState extends State<GutBookShell> {
             onEditMeal: (meal) => _openAddMeal(existingMeal: meal),
             onAddMealForDate: (date) => _openAddMeal(date: date),
           ),
-          DoctorScreen(viewModel: _doctorVm),
+          DoctorScreen(
+            viewModel: _doctorVm,
+            onOpenBackup: () => BackupSheet.show(
+              context,
+              repository: widget.repository,
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: ColoredBox(

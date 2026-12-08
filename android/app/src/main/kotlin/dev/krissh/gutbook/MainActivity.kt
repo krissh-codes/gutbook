@@ -1,5 +1,6 @@
 package dev.krissh.gutbook
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
@@ -13,21 +14,24 @@ import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val channelName = "dev.krissh.gutbook/downloads"
+    private val pickBackupRequestCode = 9412
+    private var pendingPickResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "savePdfToDownloads" -> {
+                    "savePdfToDownloads", "saveFileToDownloads" -> {
                         val fileName = call.argument<String>("fileName")
                         val bytes = call.argument<ByteArray>("bytes")
+                        val mimeType = call.argument<String>("mimeType") ?: "application/pdf"
                         if (fileName == null || bytes == null) {
                             result.error("INVALID_ARGS", "Missing fileName or bytes", null)
                             return@setMethodCallHandler
                         }
                         try {
-                            val saved = saveToDownloads(fileName, bytes)
+                            val saved = saveToDownloads(fileName, mimeType, bytes)
                             result.success(saved)
                         } catch (e: Exception) {
                             result.error("SAVE_FAILED", e.message, null)
@@ -51,16 +55,62 @@ class MainActivity : FlutterActivity() {
                             result.error("OPEN_FAILED", e.message, null)
                         }
                     }
+                    "pickBackupJson" -> {
+                        if (pendingPickResult != null) {
+                            result.error("BUSY", "File picker is already open", null)
+                            return@setMethodCallHandler
+                        }
+                        pendingPickResult = result
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(
+                                Intent.EXTRA_MIME_TYPES,
+                                arrayOf("application/json", "text/plain", "application/octet-stream")
+                            )
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, pickBackupRequestCode)
+                    }
                     else -> result.notImplemented()
                 }
             }
     }
 
-    private fun saveToDownloads(fileName: String, bytes: ByteArray): Map<String, String?> {
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != pickBackupRequestCode) return
+
+        val callback = pendingPickResult
+        pendingPickResult = null
+        if (callback == null) return
+
+        if (resultCode != Activity.RESULT_OK || data?.data == null) {
+            callback.success(null)
+            return
+        }
+
+        try {
+            val uri = data.data!!
+            val content = applicationContext.contentResolver.openInputStream(uri)?.use { stream ->
+                stream.bufferedReader(Charsets.UTF_8).readText()
+            }
+            callback.success(content)
+        } catch (e: Exception) {
+            callback.error("READ_FAILED", e.message, null)
+        }
+    }
+
+    private fun saveToDownloads(
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray
+    ): Map<String, String?> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(MediaStore.Downloads.MIME_TYPE, mimeType)
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/GutBook")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }

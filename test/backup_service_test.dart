@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gutbook/core/db/gutbook_database.dart';
+import 'package:gutbook/data/repositories/diary_repository.dart';
+import 'package:gutbook/data/services/backup_service.dart';
+import 'package:gutbook/domain/models/diary_models.dart';
+import 'package:gutbook/ui/features/backup/views/backup_sheet.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  sqfliteFfiInit();
+
+  late GutBookDatabase db;
+  late DiaryRepository repo;
+
+  setUp(() async {
+    db = GutBookDatabase(
+      databaseFactory: databaseFactoryFfi,
+      customPath: inMemoryDatabasePath,
+    );
+    await db.database;
+    repo = DiaryRepository(database: db);
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  test('exports and re-imports meals, snacks, and water logs cleanly', () async {
+    await repo.saveMeal(
+      dateKey: '2026-12-07',
+      mealType: MealType.breakfast,
+      loggedAt: DateTime(2026, 12, 7, 8, 15),
+      foods: const [FoodItemDraft(name: 'Poha', portion: '1 bowl')],
+      feeling: FeelingType.fine,
+      notes: 'Quick bite',
+    );
+    await repo.saveMeal(
+      dateKey: '2026-12-07',
+      mealType: MealType.snack,
+      loggedAt: DateTime(2026, 12, 7, 16, 30),
+      foods: const [FoodItemDraft(name: 'Banana', portion: '1')],
+      feeling: FeelingType.good,
+    );
+    await repo.setWaterGlasses('2026-12-07', 6);
+
+    final exported = await repo.exportBackup();
+    final jsonString = exported.toPrettyJson();
+
+    // Parse & import into a fresh database via replace
+    final parsed = BackupPayload.parse(jsonString);
+    expect(parsed.meals.length, 2);
+    expect(parsed.waterLogs.length, 1);
+
+    // Add a conflicting local meal & water log first
+    await repo.saveMeal(
+      dateKey: '2026-12-07',
+      mealType: MealType.breakfast,
+      loggedAt: DateTime(2026, 12, 7, 9, 0),
+      foods: const [FoodItemDraft(name: 'Toast', portion: '2')],
+    );
+    await repo.setWaterGlasses('2026-12-07', 2);
+
+    // Merge keeps existing Toast & water=2, skips duplicate snack, imports nothing extra
+    final mergeSummary = await repo.importBackup(
+      parsed,
+      mode: BackupImportMode.merge,
+    );
+    expect(mergeSummary.skippedMeals, 2);
+    var day = await repo.getDayDiary('2026-12-07');
+    expect(day.singleMealForType(MealType.breakfast)!.foods.first.name, 'Toast');
+    expect(day.waterLog.glasses, 2);
+
+    // Replace restores Poha, Banana, and water=6
+    final replaceSummary = await repo.importBackup(
+      parsed,
+      mode: BackupImportMode.replace,
+    );
+    expect(replaceSummary.importedMeals, 2);
+    expect(replaceSummary.importedWaterDays, 1);
+    day = await repo.getDayDiary('2026-12-07');
+    expect(day.singleMealForType(MealType.breakfast)!.foods.first.name, 'Poha');
+    expect(day.singleMealForType(MealType.breakfast)!.notes, 'Quick bite');
+    expect(day.mealsForType(MealType.snack).first.foods.first.name, 'Banana');
+    expect(day.waterLog.glasses, 6);
+  });
+
+  test('rejects invalid JSON or non-GutBook backup files', () {
+    expect(
+      () => BackupPayload.parse('not json'),
+      throwsA(isA<BackupFormatException>()),
+    );
+    expect(
+      () => BackupPayload.parse('{"app":"OtherApp","schemaVersion":1}'),
+      throwsA(isA<BackupFormatException>()),
+    );
+  });
+
+  testWidgets('BackupSheet imports JSON backup via file picker', (tester) async {
+    final backupJson = BackupPayload(
+      schemaVersion: 1,
+      exportedAtIso: '2026-12-08T10:00:00.000',
+      meals: [
+        BackupMealRecord(
+          dateKey: '2026-12-06',
+          mealType: MealType.lunch,
+          loggedAtMs: DateTime(2026, 12, 6, 13, 0).millisecondsSinceEpoch,
+          foods: const [FoodItemDraft(name: 'Khichdi', portion: '1 bowl')],
+          feeling: FeelingType.good,
+        ),
+      ],
+      waterLogs: const [
+        BackupWaterRecord(dateKey: '2026-12-06', glasses: 7, targetGlasses: 8),
+      ],
+    ).toPrettyJson();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BackupSheet(
+          repository: repo,
+          jsonPicker: () async => backupJson,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Choose backup file'));
+    await tester.pumpAndSettle();
+    expect(find.text('Restore GutBook backup?'), findsOneWidget);
+
+    await tester.tap(find.text('Merge'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Imported 1 meals and 1 water days.'),
+      findsOneWidget,
+    );
+  });
+}
