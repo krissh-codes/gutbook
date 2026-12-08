@@ -54,6 +54,15 @@ void main() {
     expect(find.text('0 of 8 glasses'), findsOneWidget);
     expect(find.text('Nothing yet. Tap + when you eat.'), findsNWidgets(4));
 
+    // Verify bottom navbar stays pinned to bottom while scrolling Today
+    final navRectBefore = tester.getRect(find.byKey(const Key('nav_add_button')));
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -250));
+    await tester.pumpAndSettle();
+    final navRectAfter = tester.getRect(find.byKey(const Key('nav_add_button')));
+    expect(navRectAfter, navRectBefore);
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, 250));
+    await tester.pumpAndSettle();
+
     // Increment water
     await tester.tap(find.byKey(const Key('water_increment_button')));
     await pumpUntilFound(tester, find.text('1 of 8 glasses'));
@@ -79,18 +88,50 @@ void main() {
     expect(find.text('Chapati · 2'), findsOneWidget);
     expect(find.text('1-day streak'), findsOneWidget);
 
-    // Switch to History tab
+    // Switch to History tab and verify sliding navbar pill moves right
+    final pillToday = tester.getRect(find.byKey(const Key('nav_active_pill')));
     await tester.tap(find.text('History'));
     await pumpUntilFound(tester, find.text('Tuesday, 8 December'));
+    await tester.pumpAndSettle();
+    final pillHistory = tester.getRect(find.byKey(const Key('nav_active_pill')));
+    expect(pillHistory.left, greaterThan(pillToday.left));
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('Tuesday, 8 December'), findsOneWidget);
     expect(find.text('Chapati'), findsAtLeastNWidgets(1));
 
-    // Switch to Doctor tab
+    // Switch to Doctor tab and verify sliding navbar pill hops past + button
     await tester.tap(find.text('Doctor'));
     await pumpUntilFound(tester, find.text('My food diary'));
+    await tester.pumpAndSettle();
+    final pillDoctor = tester.getRect(find.byKey(const Key('nav_active_pill')));
+    expect(pillDoctor.left, greaterThan(pillHistory.left));
     expect(find.text('Show your doctor'), findsOneWidget);
     expect(find.text('My food diary'), findsOneWidget);
     expect(find.text('Save PDF'), findsOneWidget);
+
+    // Flick right-to-left back toward History, then swipe back to Today
+    await tester.fling(
+      find.byKey(const Key('tab_page_view')),
+      const Offset(250, 0),
+      1200,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const Key('nav_active_pill'))).left,
+      lessThan(pillDoctor.left),
+    );
+
+    await tester.fling(
+      find.byKey(const Key('tab_page_view')),
+      const Offset(250, 0),
+      1200,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tue, 8 Dec'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const Key('nav_active_pill'))).left,
+      equals(pillToday.left),
+    );
   });
 }

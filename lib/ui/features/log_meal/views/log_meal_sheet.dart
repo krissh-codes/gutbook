@@ -32,6 +32,10 @@ class LogMealSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppColors.canvas,
+      sheetAnimationStyle: const AnimationStyle(
+        duration: Duration(milliseconds: 340),
+        reverseDuration: Duration(milliseconds: 250),
+      ),
       builder: (_) => LogMealSheet(
         repository: repository,
         initialMealType: initialMealType,
