@@ -126,11 +126,30 @@ void main() {
     expect(day.waterLog.glasses, 20);
   });
 
-  test('seeds 5 daily notification slots at 10, 12, 14, 18, 22', () async {
-    final slots = await repo.getNotificationSlots();
+  test('seeds 5 daily notification slots and supports CRUD updates', () async {
+    var slots = await repo.getNotificationSlots();
     expect(slots.length, 5);
     expect(slots.map((s) => s.hour).toList(), [10, 12, 14, 18, 22]);
     expect(slots.every((s) => s.enabled && s.minute == 0), isTrue);
+
+    await repo.setNotificationSlotEnabled(101, false);
+    slots = await repo.getNotificationSlots();
+    expect(slots.firstWhere((s) => s.id == 101).enabled, isFalse);
+
+    final newId = await repo.saveNotificationSlot(
+      hour: 16,
+      minute: 30,
+      title: 'Tea time',
+      body: 'Drink water too',
+      enabled: true,
+    );
+    slots = await repo.getNotificationSlots();
+    expect(slots.length, 6);
+    expect(slots.any((s) => s.id == newId && s.hour == 16 && s.minute == 30), isTrue);
+
+    await repo.deleteNotificationSlot(newId);
+    slots = await repo.getNotificationSlots();
+    expect(slots.length, 5);
   });
 
   test('StreakCalculator handles active streaks and pre-breakfast continuation', () {

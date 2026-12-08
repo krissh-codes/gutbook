@@ -12,11 +12,13 @@ class HistoryScreen extends StatelessWidget {
     required this.viewModel,
     required this.onEditMeal,
     required this.onAddMealForDate,
+    required this.onOpenSettings,
   });
 
   final HistoryViewModel viewModel;
   final void Function(MealEntry meal) onEditMeal;
   final void Function(DateTime date) onAddMealForDate;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +36,24 @@ class HistoryScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('History', style: textTheme.headlineLarge),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('History', style: textTheme.headlineLarge),
+                    ),
+                    NeoCircleButton(
+                      key: const Key('history_settings_button'),
+                      size: 40,
+                      color: AppColors.surface,
+                      onTap: onOpenSettings,
+                      child: const Icon(
+                        Icons.settings_outlined,
+                        size: 20,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 _CalendarCard(viewModel: viewModel),
                 const SizedBox(height: 18),

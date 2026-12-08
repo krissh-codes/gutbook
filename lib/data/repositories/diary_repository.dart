@@ -297,6 +297,62 @@ class DiaryRepository extends ChangeNotifier {
         .toList();
   }
 
+  Future<int> saveNotificationSlot({
+    int? id,
+    required int hour,
+    required int minute,
+    required String title,
+    required String body,
+    required bool enabled,
+  }) async {
+    final db = await _database.database;
+    final values = <String, Object?>{
+      'hour': hour.clamp(0, 23),
+      'minute': minute.clamp(0, 59),
+      'title': title.trim().isEmpty ? 'Diary reminder' : title.trim(),
+      'body': body.trim().isEmpty
+          ? 'Time to check in with your food and water diary.'
+          : body.trim(),
+      'enabled': enabled ? 1 : 0,
+    };
+
+    final int savedId;
+    if (id != null) {
+      await db.update(
+        'notification_slots',
+        values,
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      savedId = id;
+    } else {
+      savedId = await db.insert('notification_slots', values);
+    }
+    notifyListeners();
+    return savedId;
+  }
+
+  Future<void> setNotificationSlotEnabled(int id, bool enabled) async {
+    final db = await _database.database;
+    await db.update(
+      'notification_slots',
+      {'enabled': enabled ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteNotificationSlot(int id) async {
+    final db = await _database.database;
+    await db.delete(
+      'notification_slots',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    notifyListeners();
+  }
+
   Future<BackupPayload> exportBackup() async {
     final db = await _database.database;
     final mealRows = await db.query(

@@ -15,11 +15,11 @@ class DoctorScreen extends StatelessWidget {
   const DoctorScreen({
     super.key,
     required this.viewModel,
-    required this.onOpenBackup,
+    required this.onOpenSettings,
   });
 
   final DoctorViewModel viewModel;
-  final VoidCallback onOpenBackup;
+  final VoidCallback onOpenSettings;
 
   Future<void> _sharePdf(BuildContext context, DoctorReportData report) async {
     viewModel.setExporting(true);
@@ -110,7 +110,7 @@ class DoctorScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     NeoPillButton(
-                      key: const Key('doctor_backup_button'),
+                      key: const Key('open_settings_button'),
                       color: AppColors.surface,
                       selected: true,
                       padding: const EdgeInsets.symmetric(
@@ -118,18 +118,18 @@ class DoctorScreen extends StatelessWidget {
                         vertical: 7,
                       ),
                       shadowOffset: const Offset(2, 2.5),
-                      onTap: onOpenBackup,
+                      onTap: onOpenSettings,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.save_alt_outlined,
+                            Icons.settings_outlined,
                             size: 16,
                             color: AppColors.ink,
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            'Backup',
+                            'Settings',
                             style: textTheme.bodySmall?.copyWith(
                               color: AppColors.ink,
                               fontWeight: FontWeight.w600,

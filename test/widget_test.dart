@@ -133,9 +133,17 @@ void main() {
     final pillDoctor = tester.getRect(find.byKey(const Key('nav_active_pill')));
     expect(pillDoctor.left, greaterThan(pillHistory.left));
     expect(find.text('Show your doctor'), findsOneWidget);
-    expect(find.byKey(const Key('doctor_backup_button')), findsOneWidget);
+    expect(find.byKey(const Key('open_settings_button')), findsOneWidget);
     expect(find.text('My food diary'), findsOneWidget);
     expect(find.text('Save PDF'), findsOneWidget);
+
+    // Open Settings from Doctor header and verify both sections
+    await tester.tap(find.byKey(const Key('open_settings_button')));
+    await pumpUntilFound(tester, find.text('Daily reminders'));
+    expect(find.text('Daily reminders'), findsOneWidget);
+    expect(find.text('Backup & restore'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
 
     // Flick right-to-left back toward History, then swipe back to Today
     await tester.fling(

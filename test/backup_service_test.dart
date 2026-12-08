@@ -4,7 +4,7 @@ import 'package:gutbook/core/db/gutbook_database.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
 import 'package:gutbook/data/services/backup_service.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
-import 'package:gutbook/ui/features/backup/views/backup_sheet.dart';
+import 'package:gutbook/ui/features/settings/views/settings_screen.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -96,7 +96,8 @@ void main() {
     );
   });
 
-  testWidgets('BackupSheet imports JSON backup via file picker', (tester) async {
+  testWidgets('SettingsScreen manages daily reminders and imports JSON backup', (tester) async {
+    final syncedBatches = <List<NotificationSlot>>[];
     final backupJson = BackupPayload(
       schemaVersion: 1,
       exportedAtIso: '2026-12-08T10:00:00.000',
@@ -116,22 +117,80 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: BackupSheet(
+        home: SettingsScreen(
           repository: repo,
+          onSyncReminders: (slots) async => syncedBatches.add(slots),
           jsonPicker: () async => backupJson,
         ),
       ),
     );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
     await tester.pumpAndSettle();
 
+    // Wait until reminders load
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+      if (find.text('10:00 am').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+    }
+    await tester.pumpAndSettle();
+
+    // Verify seeded 5 daily reminders are listed
+    expect(find.text('10:00 am'), findsOneWidget);
+    expect(find.text('10:00 pm'), findsOneWidget);
+
+    // Toggle first reminder off and verify sync callback fired
+    await tester.ensureVisible(find.byKey(const Key('reminder_switch_101')));
+    await tester.tap(find.byKey(const Key('reminder_switch_101')));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+      if (syncedBatches.isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(syncedBatches.length, 1);
+    expect(syncedBatches.last.firstWhere((s) => s.id == 101).enabled, isFalse);
+
+    // Add a custom reminder
+    await tester.ensureVisible(find.byKey(const Key('add_reminder_button')));
+    await tester.tap(find.byKey(const Key('add_reminder_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Afternoon tea');
+    await tester.tap(find.text('Save'));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+      if (syncedBatches.length >= 2) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Afternoon tea'), findsOneWidget);
+    expect(syncedBatches.length, 2);
+    expect(syncedBatches.last.length, 6);
+
+    // Import JSON backup in the Backup & restore section
+    await tester.ensureVisible(find.text('Choose backup file'));
     await tester.tap(find.text('Choose backup file'));
     await tester.pumpAndSettle();
     expect(find.text('Restore GutBook backup?'), findsOneWidget);
 
     await tester.tap(find.text('Merge'));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 60)),
-    );
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+      if (find.text('Imported 1 meals and 1 water days.').evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+    }
     await tester.pumpAndSettle();
 
     expect(
