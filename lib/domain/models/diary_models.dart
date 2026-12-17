@@ -167,3 +167,30 @@ class NotificationSlot {
   final String body;
   final bool enabled;
 }
+
+class UserProfile {
+  const UserProfile({
+    this.name = '',
+    this.age = '',
+    this.notes = '',
+  });
+
+  final String name;
+  final String age;
+  final String notes;
+
+  bool get isEmpty =>
+      name.trim().isEmpty && age.trim().isEmpty && notes.trim().isEmpty;
+
+  UserProfile copyWith({
+    String? name,
+    String? age,
+    String? notes,
+  }) {
+    return UserProfile(
+      name: name ?? this.name,
+      age: age ?? this.age,
+      notes: notes ?? this.notes,
+    );
+  }
+}

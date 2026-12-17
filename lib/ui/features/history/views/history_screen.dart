@@ -12,13 +12,13 @@ class HistoryScreen extends StatelessWidget {
     required this.viewModel,
     required this.onEditMeal,
     required this.onAddMealForDate,
-    required this.onOpenSettings,
+    required this.onOpenExport,
   });
 
   final HistoryViewModel viewModel;
   final void Function(MealEntry meal) onEditMeal;
   final void Function(DateTime date) onAddMealForDate;
-  final VoidCallback onOpenSettings;
+  final VoidCallback onOpenExport;
 
   @override
   Widget build(BuildContext context) {
@@ -41,15 +41,33 @@ class HistoryScreen extends StatelessWidget {
                     Expanded(
                       child: Text('History', style: textTheme.headlineLarge),
                     ),
-                    NeoCircleButton(
-                      key: const Key('history_settings_button'),
-                      size: 40,
+                    NeoPillButton(
+                      key: const Key('history_export_button'),
                       color: AppColors.surface,
-                      onTap: onOpenSettings,
-                      child: const Icon(
-                        Icons.settings_outlined,
-                        size: 20,
-                        color: AppColors.ink,
+                      selected: true,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      shadowOffset: const Offset(2, 2.5),
+                      onTap: onOpenExport,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.ios_share_outlined,
+                            size: 16,
+                            color: AppColors.ink,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Export',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.ink,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

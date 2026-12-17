@@ -36,9 +36,8 @@ void main() {
     await db.close();
   });
 
-  testWidgets('Today water tracking, meal logging, History, and Doctor tabs', (
-    tester,
-  ) async {
+  testWidgets('Today water tracking, meal logging, History export, and You tab',
+      (tester) async {
     await tester.pumpWidget(
       GutBookApp(
         repository: repo,
@@ -126,24 +125,27 @@ void main() {
     expect(find.text('Tuesday, 8 December'), findsOneWidget);
     expect(find.text('Chapati'), findsAtLeastNWidgets(1));
 
-    // Switch to Doctor tab and verify sliding navbar pill hops past + button
-    await tester.tap(find.text('Doctor'));
+    // Open Export (Doctor PDF) from History calendar view and navigate back
+    expect(find.byKey(const Key('history_export_button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history_export_button')));
     await pumpUntilFound(tester, find.text('My food diary'));
     await tester.pumpAndSettle();
-    final pillDoctor = tester.getRect(find.byKey(const Key('nav_active_pill')));
-    expect(pillDoctor.left, greaterThan(pillHistory.left));
     expect(find.text('Show your doctor'), findsOneWidget);
-    expect(find.byKey(const Key('open_settings_button')), findsOneWidget);
     expect(find.text('My food diary'), findsOneWidget);
     expect(find.text('Save PDF'), findsOneWidget);
-
-    // Open Settings from Doctor header and verify both sections
-    await tester.tap(find.byKey(const Key('open_settings_button')));
-    await pumpUntilFound(tester, find.text('Daily reminders'));
-    expect(find.text('Daily reminders'), findsOneWidget);
-    expect(find.text('Backup & restore'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+
+    // Switch to You tab and verify sliding navbar pill hops past + button
+    await tester.tap(find.text('You'));
+    await pumpUntilFound(tester, find.text('Your details'));
+    await tester.pumpAndSettle();
+    final pillYou = tester.getRect(find.byKey(const Key('nav_active_pill')));
+    expect(pillYou.left, greaterThan(pillHistory.left));
+    expect(find.text('Your details'), findsOneWidget);
+    expect(find.text('Daily reminders'), findsOneWidget);
+    expect(find.text('Backup & restore'), findsOneWidget);
 
     // Flick right-to-left back toward History, then swipe back to Today
     await tester.fling(
@@ -155,7 +157,7 @@ void main() {
     expect(find.text('December 2026'), findsOneWidget);
     expect(
       tester.getRect(find.byKey(const Key('nav_active_pill'))).left,
-      lessThan(pillDoctor.left),
+      lessThan(pillYou.left),
     );
 
     await tester.fling(

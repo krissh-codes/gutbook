@@ -4,7 +4,7 @@ import 'package:gutbook/core/db/gutbook_database.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
 import 'package:gutbook/data/services/backup_service.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
-import 'package:gutbook/ui/features/settings/views/settings_screen.dart';
+import 'package:gutbook/ui/features/you/views/you_screen.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -96,7 +96,7 @@ void main() {
     );
   });
 
-  testWidgets('SettingsScreen manages daily reminders and imports JSON backup', (tester) async {
+  testWidgets('YouScreen manages user details, daily reminders, and imports JSON backup', (tester) async {
     final syncedBatches = <List<NotificationSlot>>[];
     final backupJson = BackupPayload(
       schemaVersion: 1,
@@ -117,10 +117,12 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: SettingsScreen(
-          repository: repo,
-          onSyncReminders: (slots) async => syncedBatches.add(slots),
-          jsonPicker: () async => backupJson,
+        home: Scaffold(
+          body: YouScreen(
+            repository: repo,
+            onSyncReminders: (slots) async => syncedBatches.add(slots),
+            jsonPicker: () async => backupJson,
+          ),
         ),
       ),
     );
@@ -142,6 +144,32 @@ void main() {
     // Verify seeded 5 daily reminders are listed
     expect(find.text('10:00 am'), findsOneWidget);
     expect(find.text('10:00 pm'), findsOneWidget);
+
+    // Edit user details
+    await tester.tap(find.byKey(const Key('edit_profile_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('profile_name_field')),
+      'Asha Rao',
+    );
+    await tester.enterText(find.byKey(const Key('profile_age_field')), '29');
+    await tester.enterText(
+      find.byKey(const Key('profile_notes_field')),
+      'Lactose sensitive',
+    );
+    await tester.tap(find.byKey(const Key('save_profile_button')));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+      if (find.text('AR').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Asha Rao'), findsOneWidget);
+    expect(find.text('AR'), findsOneWidget);
+    expect(find.text('Age 29'), findsOneWidget);
+    expect(find.text('Lactose sensitive'), findsOneWidget);
 
     // Toggle first reminder off and verify sync callback fired
     await tester.ensureVisible(find.byKey(const Key('reminder_switch_101')));

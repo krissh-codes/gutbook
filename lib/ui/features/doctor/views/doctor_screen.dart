@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gutbook/core/utils/date_utils.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
@@ -7,32 +7,41 @@ import 'package:gutbook/ui/core/widgets/neo_widgets.dart';
 import 'package:gutbook/ui/features/doctor/services/android_downloads_saver.dart';
 import 'package:gutbook/ui/features/doctor/services/doctor_pdf_builder.dart';
 import 'package:gutbook/ui/features/doctor/view_models/doctor_view_model.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 class DoctorScreen extends StatelessWidget {
   const DoctorScreen({
     super.key,
     required this.viewModel,
-    required this.onOpenSettings,
   });
 
   final DoctorViewModel viewModel;
-  final VoidCallback onOpenSettings;
+
+  static Future<void> open(
+    BuildContext context, {
+    required DoctorViewModel viewModel,
+  }) {
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DoctorScreen(viewModel: viewModel),
+      ),
+    );
+  }
 
   Future<void> _sharePdf(BuildContext context, DoctorReportData report) async {
     viewModel.setExporting(true);
     try {
       final bytes = await DoctorPdfBuilder.build(report);
       final fileName = _buildFileName(report);
-      final tempDir = await getTemporaryDirectory();
-      final tempFile = File(p.join(tempDir.path, fileName));
-      await tempFile.writeAsBytes(bytes, flush: true);
+      final shareFile = await AndroidDownloadsSaver.createShareFile(
+        fileName: fileName,
+        mimeType: 'application/pdf',
+        bytes: bytes,
+      );
 
       await SharePlus.instance.share(
         ShareParams(
-          files: [XFile(tempFile.path, mimeType: 'application/pdf')],
+          files: [shareFile],
           subject: 'GutBook Food Diary (${report.rangeLabel})',
         ),
       );
@@ -60,12 +69,14 @@ class DoctorScreen extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Saved to ${saved.displayLocation}'),
-          action: SnackBarAction(
-            label: 'Open',
-            onPressed: () {
-              AndroidDownloadsSaver.openSavedPdf(saved);
-            },
-          ),
+          action: kIsWeb
+              ? null
+              : SnackBarAction(
+                  label: 'Open',
+                  onPressed: () {
+                    AndroidDownloadsSaver.openSavedPdf(saved);
+                  },
+                ),
         ),
       );
     } catch (e) {
@@ -92,54 +103,39 @@ class DoctorScreen extends StatelessWidget {
         final textTheme = Theme.of(context).textTheme;
         final report = viewModel.report;
 
-        return SafeArea(
-          bottom: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Show your doctor',
-                        style: textTheme.headlineLarge,
+        return Scaffold(
+          backgroundColor: AppColors.canvas,
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        icon: const Icon(
+                          Icons.arrow_back,
+                          color: AppColors.ink,
+                          size: 26,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    NeoPillButton(
-                      key: const Key('open_settings_button'),
-                      color: AppColors.surface,
-                      selected: true,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Show your doctor',
+                          style: textTheme.headlineMedium,
+                        ),
                       ),
-                      shadowOffset: const Offset(2, 2.5),
-                      onTap: onOpenSettings,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.settings_outlined,
-                            size: 16,
-                            color: AppColors.ink,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            'Settings',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.ink,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 const SizedBox(height: 16),
                 Text(
                   'How far back?',
@@ -291,7 +287,8 @@ class DoctorScreen extends StatelessWidget {
               ],
             ),
           ),
-        );
+        ),
+      );
       },
     );
   }
@@ -570,10 +567,10 @@ class _PreviewDayRows extends StatelessWidget {
                       ),
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
-          ),
-        );
+          );
         isFirstDayRow = false;
       }
 

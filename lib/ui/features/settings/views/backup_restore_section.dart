@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:gutbook/core/utils/date_utils.dart';
@@ -8,8 +7,6 @@ import 'package:gutbook/data/services/backup_service.dart';
 import 'package:gutbook/ui/core/theme/app_colors.dart';
 import 'package:gutbook/ui/core/widgets/neo_widgets.dart';
 import 'package:gutbook/ui/features/doctor/services/android_downloads_saver.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 class BackupRestoreSection extends StatefulWidget {
@@ -75,13 +72,16 @@ class _BackupRestoreSectionState extends State<BackupRestoreSection> {
     });
     try {
       final payload = await widget.repository.exportBackup();
-      final tempDir = await getTemporaryDirectory();
-      final tempFile = File(p.join(tempDir.path, _defaultFileName));
-      await tempFile.writeAsString(payload.toPrettyJson(), flush: true);
+      final jsonBytes = Uint8List.fromList(utf8.encode(payload.toPrettyJson()));
+      final shareFile = await AndroidDownloadsSaver.createShareFile(
+        fileName: _defaultFileName,
+        mimeType: 'application/json',
+        bytes: jsonBytes,
+      );
 
       await SharePlus.instance.share(
         ShareParams(
-          files: [XFile(tempFile.path, mimeType: 'application/json')],
+          files: [shareFile],
           subject: 'GutBook Backup (${DateKey.fromDate(DateTime.now())})',
         ),
       );

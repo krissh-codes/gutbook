@@ -512,4 +512,36 @@ class DiaryRepository extends ChangeNotifier {
       importedWaterDays: importedWaterDays,
     );
   }
+
+  Future<UserProfile> getUserProfile() async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'user_profile',
+      where: 'id = 1',
+      limit: 1,
+    );
+    if (rows.isEmpty) return const UserProfile();
+    final row = rows.first;
+    return UserProfile(
+      name: (row['name'] as String?) ?? '',
+      age: (row['age'] as String?) ?? '',
+      notes: (row['notes'] as String?) ?? '',
+    );
+  }
+
+  Future<void> saveUserProfile(UserProfile profile) async {
+    final db = await _database.database;
+    await db.insert(
+      'user_profile',
+      {
+        'id': 1,
+        'name': profile.name.trim(),
+        'age': profile.age.trim(),
+        'notes': profile.notes.trim(),
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    notifyListeners();
+  }
 }
