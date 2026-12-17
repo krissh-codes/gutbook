@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:gutbook/core/db/gutbook_database.dart';
 import 'package:gutbook/core/notifications/notification_service.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
+import 'package:gutbook/data/services/update_service.dart';
 import 'package:gutbook/ui/core/theme/app_colors.dart';
 import 'package:gutbook/ui/core/theme/app_theme.dart';
 import 'package:gutbook/ui/features/settings/view_models/settings_view_model.dart';
@@ -45,11 +46,15 @@ class GutBookApp extends StatelessWidget {
     required this.repository,
     this.nowProvider,
     this.onSyncReminders,
+    this.updateService,
+    this.checkUpdatesOnStart = true,
   });
 
   final DiaryRepository repository;
   final DateTime Function()? nowProvider;
   final ReminderSyncCallback? onSyncReminders;
+  final UpdateService? updateService;
+  final bool checkUpdatesOnStart;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +66,8 @@ class GutBookApp extends StatelessWidget {
         repository: repository,
         nowProvider: nowProvider,
         onSyncReminders: onSyncReminders,
+        updateService: updateService,
+        checkUpdatesOnStart: checkUpdatesOnStart,
       ),
     );
   }
