@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:gutbook/core/utils/date_utils.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
+import 'package:gutbook/data/services/update_service.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
 import 'package:gutbook/ui/core/theme/app_colors.dart';
 import 'package:gutbook/ui/core/widgets/neo_widgets.dart';
 import 'package:gutbook/ui/features/settings/view_models/settings_view_model.dart';
+import 'package:gutbook/ui/features/settings/views/app_update_section.dart';
 import 'package:gutbook/ui/features/settings/views/backup_restore_section.dart';
 
 class YouScreen extends StatefulWidget {
@@ -14,12 +16,14 @@ class YouScreen extends StatefulWidget {
     this.viewModel,
     this.onSyncReminders,
     this.jsonPicker,
+    this.updateService,
   });
 
   final DiaryRepository repository;
   final SettingsViewModel? viewModel;
   final ReminderSyncCallback? onSyncReminders;
   final Future<String?> Function()? jsonPicker;
+  final UpdateService? updateService;
 
   @override
   State<YouScreen> createState() => _YouScreenState();
@@ -262,6 +266,10 @@ class _YouScreenState extends State<YouScreen> {
             BackupRestoreSection(
               repository: widget.repository,
               jsonPicker: widget.jsonPicker,
+            ),
+            const SizedBox(height: 26),
+            AppUpdateSection(
+              updateService: widget.updateService,
             ),
             const SizedBox(height: 20),
             Row(
