@@ -170,6 +170,49 @@ class DoctorPdfBuilder {
               }
             }
 
+            if (report.includeFeeling) {
+              for (final entry in section.feelings) {
+                final feelingColor =
+                    entry.feeling.isDiscomfort ? alertRed : ink;
+                rows.add(
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border(
+                        top: isFirstRowOfDay
+                            ? const pw.BorderSide(color: dividerColor, width: 0.7)
+                            : pw.BorderSide.none,
+                      ),
+                    ),
+                    children: [
+                      _bodyCell(
+                        isFirstRowOfDay ? dateLabel : '',
+                        ink,
+                        bold: isFirstRowOfDay,
+                      ),
+                      _bodyCell(
+                        'Check-in (${DateKey.formatTimeLower(entry.loggedAt)})',
+                        muted,
+                      ),
+                      _bodyCell('—', muted),
+                      if (report.includePortions) _bodyCell('', muted),
+                      _bodyCell(
+                        entry.feeling.label,
+                        feelingColor,
+                        bold: entry.feeling.isDiscomfort,
+                      ),
+                      if (report.includeNotes)
+                        _bodyCell(
+                          entry.notes ?? '',
+                          muted,
+                          italic: true,
+                        ),
+                    ],
+                  ),
+                );
+                isFirstRowOfDay = false;
+              }
+            }
+
             if (report.includeWater && section.waterGlasses > 0) {
               rows.add(
                 pw.TableRow(

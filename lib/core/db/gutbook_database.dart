@@ -9,7 +9,7 @@ class GutBookDatabase {
     this._customPath,
   });
 
-  static const int _version = 3;
+  static const int _version = 4;
   static const String _dbName = 'gutbook.db';
 
   final DatabaseFactory? _databaseFactory;
@@ -45,6 +45,9 @@ class GutBookDatabase {
           }
           if (oldVersion < 3) {
             await _migrateV2ToV3(db);
+          }
+          if (oldVersion < 4) {
+            await _migrateV3ToV4(db);
           }
         },
       ),
@@ -90,6 +93,23 @@ class GutBookDatabase {
         updated_at INTEGER NOT NULL
       )
     ''');
+  }
+
+  Future<void> _migrateV3ToV4(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS feeling_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date_key TEXT NOT NULL,
+        logged_at INTEGER NOT NULL,
+        feeling TEXT NOT NULL,
+        notes TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_feeling_logs_date_key ON feeling_logs(date_key)',
+    );
   }
 
   Future<void> _createSchema(Database db) async {
@@ -147,8 +167,23 @@ class GutBookDatabase {
       )
     ''');
 
+    await db.execute('''
+      CREATE TABLE feeling_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date_key TEXT NOT NULL,
+        logged_at INTEGER NOT NULL,
+        feeling TEXT NOT NULL,
+        notes TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+
     await db.execute('CREATE INDEX idx_meals_date_key ON meals(date_key)');
     await db.execute('CREATE INDEX idx_food_items_meal_id ON food_items(meal_id)');
+    await db.execute(
+      'CREATE INDEX idx_feeling_logs_date_key ON feeling_logs(date_key)',
+    );
   }
 
   Future<void> _seedNotificationSlots(Database db) async {

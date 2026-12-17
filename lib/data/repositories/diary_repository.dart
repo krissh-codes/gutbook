@@ -11,12 +11,14 @@ class DiaryRepository extends ChangeNotifier {
 
   Future<DayDiary> getDayDiary(String dateKey) async {
     final meals = await getMealsInRange(dateKey, dateKey);
+    final feelings = await getFeelingsInRange(dateKey, dateKey);
     final waterMap = await getWaterLogsInRange(dateKey, dateKey);
 
     return DayDiary(
       dateKey: dateKey,
       meals: meals,
       waterLog: waterMap[dateKey] ?? WaterLog(dateKey: dateKey, glasses: 0),
+      feelings: feelings,
     );
   }
 
@@ -111,15 +113,102 @@ class DiaryRepository extends ChangeNotifier {
     };
   }
 
+  Future<List<FeelingEntry>> getFeelingsInRange(
+    String startDateKey,
+    String endDateKey,
+  ) async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'feeling_logs',
+      where: 'date_key >= ? AND date_key <= ?',
+      whereArgs: [startDateKey, endDateKey],
+      orderBy: 'date_key DESC, logged_at ASC',
+    );
+    final entries = <FeelingEntry>[];
+    for (final row in rows) {
+      final feeling = FeelingType.fromKey(row['feeling'] as String?);
+      if (feeling == null) continue;
+      entries.add(
+        FeelingEntry(
+          id: row['id']! as int,
+          dateKey: row['date_key']! as String,
+          loggedAt: DateTime.fromMillisecondsSinceEpoch(row['logged_at']! as int),
+          feeling: feeling,
+          notes: row['notes'] as String?,
+        ),
+      );
+    }
+    return entries;
+  }
+
+  Future<int> saveFeeling({
+    required String dateKey,
+    required DateTime loggedAt,
+    required FeelingType feeling,
+    String? notes,
+    int? existingFeelingId,
+  }) async {
+    final db = await _database.database;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final cleanedNotes = notes?.trim();
+    final noteValue =
+        (cleanedNotes == null || cleanedNotes.isEmpty) ? null : cleanedNotes;
+
+    final int savedId;
+    if (existingFeelingId != null) {
+      await db.update(
+        'feeling_logs',
+        {
+          'date_key': dateKey,
+          'logged_at': loggedAt.millisecondsSinceEpoch,
+          'feeling': feeling.key,
+          'notes': noteValue,
+          'updated_at': nowMs,
+        },
+        where: 'id = ?',
+        whereArgs: [existingFeelingId],
+      );
+      savedId = existingFeelingId;
+    } else {
+      savedId = await db.insert('feeling_logs', {
+        'date_key': dateKey,
+        'logged_at': loggedAt.millisecondsSinceEpoch,
+        'feeling': feeling.key,
+        'notes': noteValue,
+        'created_at': nowMs,
+        'updated_at': nowMs,
+      });
+    }
+
+    notifyListeners();
+    return savedId;
+  }
+
+  Future<void> deleteFeeling(int feelingId) async {
+    final db = await _database.database;
+    await db.delete('feeling_logs', where: 'id = ?', whereArgs: [feelingId]);
+    notifyListeners();
+  }
+
   Future<Set<String>> getAllLoggedDateKeys() async {
     final db = await _database.database;
-    final rows = await db.rawQuery('SELECT DISTINCT date_key FROM meals');
+    final rows = await db.rawQuery('''
+      SELECT DISTINCT date_key FROM meals
+      UNION
+      SELECT DISTINCT date_key FROM feeling_logs
+    ''');
     return {for (final row in rows) row['date_key']! as String};
   }
 
   Future<String?> getEarliestLoggedDateKey() async {
     final db = await _database.database;
-    final rows = await db.rawQuery('SELECT MIN(date_key) AS min_date FROM meals');
+    final rows = await db.rawQuery('''
+      SELECT MIN(date_key) AS min_date FROM (
+        SELECT date_key FROM meals
+        UNION ALL
+        SELECT date_key FROM feeling_logs
+      )
+    ''');
     if (rows.isEmpty) return null;
     return rows.first['min_date'] as String?;
   }
@@ -265,7 +354,6 @@ class DiaryRepository extends ChangeNotifier {
       FROM food_items
       GROUP BY LOWER(name)
       ORDER BY latest_id DESC
-      LIMIT 40
     ''');
     return rows
         .map(
@@ -398,11 +486,32 @@ class DiaryRepository extends ChangeNotifier {
         )
         .toList();
 
+    final feelingRows = await db.query(
+      'feeling_logs',
+      orderBy: 'date_key ASC, logged_at ASC',
+    );
+    final feelingRecords = <BackupFeelingRecord>[];
+    for (final row in feelingRows) {
+      final feeling = FeelingType.fromKey(row['feeling'] as String?);
+      if (feeling == null) continue;
+      feelingRecords.add(
+        BackupFeelingRecord(
+          dateKey: row['date_key']! as String,
+          loggedAtMs: row['logged_at']! as int,
+          feeling: feeling,
+          notes: row['notes'] as String?,
+          createdAtMs: row['created_at'] as int?,
+          updatedAtMs: row['updated_at'] as int?,
+        ),
+      );
+    }
+
     return BackupPayload(
       schemaVersion: BackupPayload.currentSchemaVersion,
       exportedAtIso: DateTime.now().toIso8601String(),
       meals: mealRecords,
       waterLogs: waterRecords,
+      feelings: feelingRecords,
     );
   }
 
@@ -415,12 +524,15 @@ class DiaryRepository extends ChangeNotifier {
     var importedMeals = 0;
     var skippedMeals = 0;
     var importedWaterDays = 0;
+    var importedFeelings = 0;
+    var skippedFeelings = 0;
 
     await db.transaction((txn) async {
       if (mode == BackupImportMode.replace) {
         await txn.delete('food_items');
         await txn.delete('meals');
         await txn.delete('water_logs');
+        await txn.delete('feeling_logs');
       }
 
       for (final meal in payload.meals) {
@@ -503,6 +615,31 @@ class DiaryRepository extends ChangeNotifier {
         );
         importedWaterDays++;
       }
+
+      for (final feeling in payload.feelings) {
+        if (mode == BackupImportMode.merge) {
+          final existing = await txn.query(
+            'feeling_logs',
+            columns: ['id'],
+            where: 'date_key = ? AND logged_at = ?',
+            whereArgs: [feeling.dateKey, feeling.loggedAtMs],
+            limit: 1,
+          );
+          if (existing.isNotEmpty) {
+            skippedFeelings++;
+            continue;
+          }
+        }
+        await txn.insert('feeling_logs', {
+          'date_key': feeling.dateKey,
+          'logged_at': feeling.loggedAtMs,
+          'feeling': feeling.feeling.key,
+          'notes': feeling.notes,
+          'created_at': feeling.createdAtMs ?? nowMs,
+          'updated_at': feeling.updatedAtMs ?? nowMs,
+        });
+        importedFeelings++;
+      }
     });
 
     notifyListeners();
@@ -510,6 +647,8 @@ class DiaryRepository extends ChangeNotifier {
       importedMeals: importedMeals,
       skippedMeals: skippedMeals,
       importedWaterDays: importedWaterDays,
+      importedFeelings: importedFeelings,
+      skippedFeelings: skippedFeelings,
     );
   }
 

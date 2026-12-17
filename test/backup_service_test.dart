@@ -43,6 +43,12 @@ void main() {
       feeling: FeelingType.good,
     );
     await repo.setWaterGlasses('2026-12-07', 6);
+    await repo.saveFeeling(
+      dateKey: '2026-12-07',
+      loggedAt: DateTime(2026, 12, 7, 15, 0),
+      feeling: FeelingType.bloated,
+      notes: 'Mild discomfort',
+    );
 
     final exported = await repo.exportBackup();
     final jsonString = exported.toPrettyJson();
@@ -51,6 +57,8 @@ void main() {
     final parsed = BackupPayload.parse(jsonString);
     expect(parsed.meals.length, 2);
     expect(parsed.waterLogs.length, 1);
+    expect(parsed.feelings.length, 1);
+    expect(parsed.feelings.first.feeling, FeelingType.bloated);
 
     // Add a conflicting local meal & water log first
     await repo.saveMeal(

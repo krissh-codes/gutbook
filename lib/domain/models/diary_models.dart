@@ -79,6 +79,22 @@ class FoodItemDraft {
   final String portion;
 }
 
+class FeelingEntry {
+  const FeelingEntry({
+    required this.id,
+    required this.dateKey,
+    required this.loggedAt,
+    required this.feeling,
+    this.notes,
+  });
+
+  final int id;
+  final String dateKey;
+  final DateTime loggedAt;
+  final FeelingType feeling;
+  final String? notes;
+}
+
 class MealEntry {
   const MealEntry({
     required this.id,
@@ -120,13 +136,21 @@ class DayDiary {
     required this.dateKey,
     required this.meals,
     required this.waterLog,
+    this.feelings = const [],
   });
 
   final String dateKey;
   final List<MealEntry> meals;
   final WaterLog waterLog;
+  final List<FeelingEntry> feelings;
 
-  bool get isLogged => meals.isNotEmpty;
+  bool get isLogged => meals.isNotEmpty || feelings.isNotEmpty;
+
+  List<FeelingEntry> get orderedFeelings {
+    final list = List<FeelingEntry>.from(feelings)
+      ..sort((a, b) => a.loggedAt.compareTo(b.loggedAt));
+    return list;
+  }
 
   List<MealEntry> mealsForType(MealType type) {
     final matching = meals.where((m) => m.mealType == type).toList()

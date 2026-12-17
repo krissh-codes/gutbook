@@ -9,12 +9,14 @@ class DoctorDaySection {
     required this.date,
     required this.meals,
     required this.waterGlasses,
+    this.feelings = const [],
   });
 
   final String dateKey;
   final DateTime date;
   final List<MealEntry> meals;
   final int waterGlasses;
+  final List<FeelingEntry> feelings;
 }
 
 class DoctorReportData {
@@ -94,32 +96,45 @@ class DoctorViewModel extends ChangeNotifier {
 
     final results = await Future.wait([
       _repository.getMealsInRange(startKey, endKey),
+      _repository.getFeelingsInRange(startKey, endKey),
       _repository.getWaterLogsInRange(startKey, endKey),
     ]);
 
     final meals = results[0] as List<MealEntry>;
-    final waterMap = results[1] as Map<String, WaterLog>;
+    final feelings = results[1] as List<FeelingEntry>;
+    final waterMap = results[2] as Map<String, WaterLog>;
 
     final mealsByDate = <String, List<MealEntry>>{};
     for (final meal in meals) {
       mealsByDate.putIfAbsent(meal.dateKey, () => []).add(meal);
     }
 
-    final sortedKeys = mealsByDate.keys.toList()
+    final feelingsByDate = <String, List<FeelingEntry>>{};
+    for (final feeling in feelings) {
+      feelingsByDate.putIfAbsent(feeling.dateKey, () => []).add(feeling);
+    }
+
+    final sortedKeys = <String>{
+      ...mealsByDate.keys,
+      ...feelingsByDate.keys,
+    }.toList()
       ..sort((a, b) => b.compareTo(a));
 
     final sections = sortedKeys.map((key) {
-      final dayMeals = mealsByDate[key]!
+      final dayMeals = (mealsByDate[key] ?? <MealEntry>[])
         ..sort((a, b) {
           final byType = a.mealType.sortOrder.compareTo(b.mealType.sortOrder);
           if (byType != 0) return byType;
           return a.loggedAt.compareTo(b.loggedAt);
         });
+      final dayFeelings = (feelingsByDate[key] ?? <FeelingEntry>[])
+        ..sort((a, b) => a.loggedAt.compareTo(b.loggedAt));
       return DoctorDaySection(
         dateKey: key,
         date: DateKey.parse(key),
         meals: dayMeals,
         waterGlasses: waterMap[key]?.glasses ?? 0,
+        feelings: dayFeelings,
       );
     }).toList();
 

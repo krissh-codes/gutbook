@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
+import 'package:gutbook/data/services/update_service.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
 import 'package:gutbook/ui/core/theme/app_colors.dart';
 import 'package:gutbook/ui/features/doctor/view_models/doctor_view_model.dart';
@@ -8,6 +9,7 @@ import 'package:gutbook/ui/features/history/view_models/history_view_model.dart'
 import 'package:gutbook/ui/features/history/views/history_screen.dart';
 import 'package:gutbook/ui/features/log_meal/views/log_meal_sheet.dart';
 import 'package:gutbook/ui/features/settings/view_models/settings_view_model.dart';
+import 'package:gutbook/ui/features/settings/views/app_update_section.dart';
 import 'package:gutbook/ui/features/today/view_models/today_view_model.dart';
 import 'package:gutbook/ui/features/today/views/today_screen.dart';
 import 'package:gutbook/ui/features/you/views/you_screen.dart';
@@ -18,11 +20,15 @@ class GutBookShell extends StatefulWidget {
     required this.repository,
     this.nowProvider,
     this.onSyncReminders,
+    this.updateService,
+    this.checkUpdatesOnStart = true,
   });
 
   final DiaryRepository repository;
   final DateTime Function()? nowProvider;
   final ReminderSyncCallback? onSyncReminders;
+  final UpdateService? updateService;
+  final bool checkUpdatesOnStart;
 
   @override
   State<GutBookShell> createState() => _GutBookShellState();
@@ -35,11 +41,13 @@ class _GutBookShellState extends State<GutBookShell> {
   late final HistoryViewModel _historyVm;
   late final DoctorViewModel _doctorVm;
   late final SettingsViewModel _youVm;
+  late final UpdateService _updateService;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: 0);
+    _updateService = widget.updateService ?? UpdateService();
     _todayVm = TodayViewModel(
       repository: widget.repository,
       nowProvider: widget.nowProvider,
@@ -56,6 +64,25 @@ class _GutBookShellState extends State<GutBookShell> {
       repository: widget.repository,
       onSyncReminders: widget.onSyncReminders,
     )..load();
+
+    if (widget.checkUpdatesOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkForStartupUpdate();
+      });
+    }
+  }
+
+  Future<void> _checkForStartupUpdate() async {
+    final result = await _updateService.checkForUpdate();
+    if (!mounted) return;
+    if (result.status == UpdateStatus.updateAvailable && result.release != null) {
+      await showUpdateAvailableDialog(
+        context,
+        updateService: _updateService,
+        release: result.release!,
+        currentVersion: result.currentVersion,
+      );
+    }
   }
 
   @override
@@ -78,16 +105,20 @@ class _GutBookShellState extends State<GutBookShell> {
   }
 
   void _openAddMeal({
+    LogEntryMode initialMode = LogEntryMode.meal,
     MealType? mealType,
     DateTime? date,
     MealEntry? existingMeal,
+    FeelingEntry? existingFeeling,
   }) {
     LogMealSheet.show(
       context,
       repository: widget.repository,
+      initialMode: initialMode,
       initialMealType: mealType,
       initialDate: date,
       existingMeal: existingMeal,
+      existingFeeling: existingFeeling,
       nowProvider: widget.nowProvider,
     );
   }
@@ -125,10 +156,22 @@ class _GutBookShellState extends State<GutBookShell> {
               date: _todayVm.today,
             ),
             onEditMeal: (meal) => _openAddMeal(existingMeal: meal),
+            onAddFeeling: () => _openAddMeal(
+              initialMode: LogEntryMode.feeling,
+              date: _todayVm.today,
+            ),
+            onEditFeeling: (feeling) => _openAddMeal(
+              initialMode: LogEntryMode.feeling,
+              existingFeeling: feeling,
+            ),
           ),
           HistoryScreen(
             viewModel: _historyVm,
             onEditMeal: (meal) => _openAddMeal(existingMeal: meal),
+            onEditFeeling: (feeling) => _openAddMeal(
+              initialMode: LogEntryMode.feeling,
+              existingFeeling: feeling,
+            ),
             onAddMealForDate: (date) => _openAddMeal(date: date),
             onOpenExport: _openExport,
           ),
@@ -136,6 +179,7 @@ class _GutBookShellState extends State<GutBookShell> {
             repository: widget.repository,
             viewModel: _youVm,
             onSyncReminders: widget.onSyncReminders,
+            updateService: _updateService,
           ),
         ],
       ),

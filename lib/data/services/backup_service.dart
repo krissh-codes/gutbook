@@ -71,16 +71,47 @@ class BackupWaterRecord {
       };
 }
 
+class BackupFeelingRecord {
+  const BackupFeelingRecord({
+    required this.dateKey,
+    required this.loggedAtMs,
+    required this.feeling,
+    this.notes,
+    this.createdAtMs,
+    this.updatedAtMs,
+  });
+
+  final String dateKey;
+  final int loggedAtMs;
+  final FeelingType feeling;
+  final String? notes;
+  final int? createdAtMs;
+  final int? updatedAtMs;
+
+  Map<String, dynamic> toJson() => {
+        'dateKey': dateKey,
+        'loggedAtMs': loggedAtMs,
+        'feeling': feeling.key,
+        'notes': notes,
+        'createdAtMs': createdAtMs,
+        'updatedAtMs': updatedAtMs,
+      };
+}
+
 class BackupImportSummary {
   const BackupImportSummary({
     required this.importedMeals,
     required this.skippedMeals,
     required this.importedWaterDays,
+    this.importedFeelings = 0,
+    this.skippedFeelings = 0,
   });
 
   final int importedMeals;
   final int skippedMeals;
   final int importedWaterDays;
+  final int importedFeelings;
+  final int skippedFeelings;
 }
 
 class BackupPayload {
@@ -89,15 +120,17 @@ class BackupPayload {
     required this.exportedAtIso,
     required this.meals,
     required this.waterLogs,
+    this.feelings = const [],
   });
 
-  static const int currentSchemaVersion = 1;
+  static const int currentSchemaVersion = 2;
   static const String appIdentifier = 'GutBook';
 
   final int schemaVersion;
   final String exportedAtIso;
   final List<BackupMealRecord> meals;
   final List<BackupWaterRecord> waterLogs;
+  final List<BackupFeelingRecord> feelings;
 
   String toPrettyJson() {
     final map = <String, dynamic>{
@@ -106,6 +139,7 @@ class BackupPayload {
       'exportedAt': exportedAtIso,
       'meals': meals.map((m) => m.toJson()).toList(),
       'waterLogs': waterLogs.map((w) => w.toJson()).toList(),
+      'feelings': feelings.map((f) => f.toJson()).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(map);
   }
@@ -219,11 +253,48 @@ class BackupPayload {
       );
     }
 
+    final feelings = <BackupFeelingRecord>[];
+    final rawFeelings = decoded['feelings'];
+    if (rawFeelings != null) {
+      if (rawFeelings is! List) {
+        throw const BackupFormatException(
+          'Malformed feelings list in backup.',
+        );
+      }
+      for (final entry in rawFeelings) {
+        if (entry is! Map<String, dynamic>) {
+          throw const BackupFormatException('Invalid feeling entry in backup.');
+        }
+        final dateKey = entry['dateKey'];
+        final loggedAtMs = entry['loggedAtMs'];
+        final feeling = FeelingType.fromKey(entry['feeling'] as String?);
+        if (dateKey is! String ||
+            !_dateKeyPattern.hasMatch(dateKey) ||
+            loggedAtMs is! int ||
+            feeling == null) {
+          throw const BackupFormatException(
+            'Malformed feeling fields in backup.',
+          );
+        }
+        feelings.add(
+          BackupFeelingRecord(
+            dateKey: dateKey,
+            loggedAtMs: loggedAtMs,
+            feeling: feeling,
+            notes: entry['notes'] as String?,
+            createdAtMs: entry['createdAtMs'] as int?,
+            updatedAtMs: entry['updatedAtMs'] as int?,
+          ),
+        );
+      }
+    }
+
     return BackupPayload(
       schemaVersion: schemaVersion,
       exportedAtIso: (decoded['exportedAt'] as String?) ?? '',
       meals: meals,
       waterLogs: waterLogs,
+      feelings: feelings,
     );
   }
 }

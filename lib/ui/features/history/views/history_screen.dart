@@ -11,12 +11,14 @@ class HistoryScreen extends StatelessWidget {
     super.key,
     required this.viewModel,
     required this.onEditMeal,
+    required this.onEditFeeling,
     required this.onAddMealForDate,
     required this.onOpenExport,
   });
 
   final HistoryViewModel viewModel;
   final void Function(MealEntry meal) onEditMeal;
+  final void Function(FeelingEntry feeling) onEditFeeling;
   final void Function(DateTime date) onAddMealForDate;
   final VoidCallback onOpenExport;
 
@@ -79,6 +81,7 @@ class HistoryScreen extends StatelessWidget {
                   date: selectedDate,
                   diary: dayDiary,
                   onEditMeal: onEditMeal,
+                  onEditFeeling: onEditFeeling,
                   onAddMeal: () => onAddMealForDate(selectedDate),
                 ),
               ],
@@ -346,21 +349,25 @@ class _DaySummaryCard extends StatelessWidget {
     required this.date,
     required this.diary,
     required this.onEditMeal,
+    required this.onEditFeeling,
     required this.onAddMeal,
   });
 
   final DateTime date;
   final DayDiary? diary;
   final void Function(MealEntry meal) onEditMeal;
+  final void Function(FeelingEntry feeling) onEditFeeling;
   final VoidCallback onAddMeal;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final meals = diary?.orderedMeals ?? const <MealEntry>[];
+    final feelings = diary?.orderedFeelings ?? const <FeelingEntry>[];
     final waterGlasses = diary?.waterLog.glasses ?? 0;
     final target = diary?.waterLog.targetGlasses ?? WaterLog.defaultTarget;
-    final hasAnyData = meals.isNotEmpty || waterGlasses > 0;
+    final hasAnyData =
+        meals.isNotEmpty || feelings.isNotEmpty || waterGlasses > 0;
 
     return NeoCard(
       color: AppColors.surface,
@@ -460,6 +467,74 @@ class _DaySummaryCard extends StatelessWidget {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            for (final entry in feelings) ...[
+              InkWell(
+                onTap: () => onEditFeeling(entry),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: entry.feeling.isDiscomfort
+                                ? AppColors.coral
+                                : AppColors.breakfastYellow,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.ink, width: 1.3),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'How you feel (${DateKey.formatTimeLower(entry.loggedAt)})',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: AppColors.mutedInk,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '· ${entry.feeling.label}',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: entry.feeling.isDiscomfort
+                                        ? AppColors.alertRed
+                                        : AppColors.ink,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (entry.notes != null &&
+                                entry.notes!.trim().isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                '"${entry.notes!.trim()}"',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                  color: AppColors.mutedInk,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
