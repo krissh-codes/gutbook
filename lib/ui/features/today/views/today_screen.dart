@@ -12,11 +12,15 @@ class TodayScreen extends StatelessWidget {
     required this.viewModel,
     required this.onAddMealForType,
     required this.onEditMeal,
+    required this.onAddFeeling,
+    required this.onEditFeeling,
   });
 
   final TodayViewModel viewModel;
   final void Function(MealType mealType) onAddMealForType;
   final void Function(MealEntry meal) onEditMeal;
+  final VoidCallback onAddFeeling;
+  final void Function(FeelingEntry feeling) onEditFeeling;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +133,20 @@ class TodayScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                   ],
+                ],
+                if ((diary?.orderedFeelings ?? const <FeelingEntry>[]).isNotEmpty) ...[
+                  for (final entry in diary!.orderedFeelings) ...[
+                    _LoggedFeelingCard(
+                      entry: entry,
+                      onTap: () => onEditFeeling(entry),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  _AddFeelingCard(onTap: onAddFeeling),
+                  const SizedBox(height: 16),
+                ] else ...[
+                  _EmptyFeelingCard(onTap: onAddFeeling),
+                  const SizedBox(height: 16),
                 ],
               ],
             ),
@@ -401,6 +419,156 @@ class _AddAnotherSnackCard extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               'Add another snack or random food',
+              style: textTheme.bodyMedium?.copyWith(
+                color: AppColors.mutedInk,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LoggedFeelingCard extends StatelessWidget {
+  const _LoggedFeelingCard({
+    required this.entry,
+    required this.onTap,
+  });
+
+  final FeelingEntry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final feeling = entry.feeling;
+
+    return NeoCard(
+      color: feeling.isDiscomfort
+          ? const Color(0xFFFFE5DF)
+          : AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('How you feel', style: textTheme.titleMedium),
+              const SizedBox(width: 10),
+              Text(
+                DateKey.formatTimeLower(entry.loggedAt),
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.ink.withValues(alpha: 0.72),
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: feeling.isDiscomfort
+                      ? AppColors.surface
+                      : AppColors.breakfastYellow,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.ink, width: 1.2),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FeelingFaceIcon(feeling: feeling, size: 17),
+                    const SizedBox(width: 6),
+                    Text(
+                      feeling.label,
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontSize: 13,
+                        fontWeight: feeling.isDiscomfort
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: feeling.isDiscomfort
+                            ? AppColors.alertRed
+                            : AppColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (entry.notes != null && entry.notes!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              '"${entry.notes!.trim()}"',
+              style: textTheme.bodyMedium?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: AppColors.ink.withValues(alpha: 0.72),
+                fontSize: 13.5,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyFeelingCard extends StatelessWidget {
+  const _EmptyFeelingCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return SizedBox(
+      width: double.infinity,
+      child: DashedBorderCard(
+        key: const Key('today_log_feeling_card'),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('How you feel', style: textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              'Nothing yet. Tap to log how you feel anytime.',
+              style: textTheme.bodyMedium?.copyWith(
+                color: AppColors.mutedInk,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddFeelingCard extends StatelessWidget {
+  const _AddFeelingCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return SizedBox(
+      width: double.infinity,
+      child: DashedBorderCard(
+        key: const Key('today_add_feeling_card'),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        onTap: onTap,
+        child: Row(
+          children: [
+            const Icon(Icons.add, size: 19, color: AppColors.mutedInk),
+            const SizedBox(width: 8),
+            Text(
+              'Log how you feel again',
               style: textTheme.bodyMedium?.copyWith(
                 color: AppColors.mutedInk,
                 fontWeight: FontWeight.w600,

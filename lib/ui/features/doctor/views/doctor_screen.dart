@@ -593,6 +593,88 @@ class _PreviewDayRows extends StatelessWidget {
       }
     }
 
+    if (report.includeFeeling) {
+      for (final entry in section.feelings) {
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 14,
+                  child: Text(
+                    isFirstDayRow ? dateText : '',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 18,
+                  child: Text(
+                    'Check-in\n${DateKey.formatTimeLower(entry.loggedAt)}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.mutedInk,
+                    ),
+                  ),
+                ),
+                const Expanded(
+                  flex: 26,
+                  child: Text(
+                    '—',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.mutedInk,
+                    ),
+                  ),
+                ),
+                if (report.includePortions)
+                  const Expanded(flex: 16, child: SizedBox.shrink()),
+                Expanded(
+                  flex: 16,
+                  child: Text(
+                    entry.feeling.label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: entry.feeling.isDiscomfort
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: entry.feeling.isDiscomfort
+                          ? AppColors.alertRed
+                          : AppColors.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        isFirstDayRow = false;
+
+        if (report.includeNotes &&
+            entry.notes != null &&
+            entry.notes!.trim().isNotEmpty) {
+          rows.add(
+            Padding(
+              padding: const EdgeInsets.only(left: 24, bottom: 4),
+              child: Text(
+                '"${entry.notes!.trim()}"',
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontStyle: FontStyle.italic,
+                  color: AppColors.mutedInk,
+                ),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: rows,

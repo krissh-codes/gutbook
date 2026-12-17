@@ -6,28 +6,39 @@ import 'package:gutbook/ui/core/theme/app_colors.dart';
 import 'package:gutbook/ui/core/widgets/diary_icons.dart';
 import 'package:gutbook/ui/core/widgets/neo_widgets.dart';
 
+enum LogEntryMode {
+  meal,
+  feeling,
+}
+
 class LogMealSheet extends StatefulWidget {
   const LogMealSheet({
     super.key,
     required this.repository,
+    this.initialMode = LogEntryMode.meal,
     this.initialMealType,
     this.initialDate,
     this.existingMeal,
+    this.existingFeeling,
     this.nowProvider,
   });
 
   final DiaryRepository repository;
+  final LogEntryMode initialMode;
   final MealType? initialMealType;
   final DateTime? initialDate;
   final MealEntry? existingMeal;
+  final FeelingEntry? existingFeeling;
   final DateTime Function()? nowProvider;
 
   static Future<void> show(
     BuildContext context, {
     required DiaryRepository repository,
+    LogEntryMode initialMode = LogEntryMode.meal,
     MealType? initialMealType,
     DateTime? initialDate,
     MealEntry? existingMeal,
+    FeelingEntry? existingFeeling,
     DateTime Function()? nowProvider,
   }) {
     return showModalBottomSheet<void>(
@@ -41,9 +52,11 @@ class LogMealSheet extends StatefulWidget {
       ),
       builder: (_) => LogMealSheet(
         repository: repository,
+        initialMode: initialMode,
         initialMealType: initialMealType,
         initialDate: initialDate,
         existingMeal: existingMeal,
+        existingFeeling: existingFeeling,
         nowProvider: nowProvider,
       ),
     );
@@ -71,11 +84,13 @@ class _FoodRowControllers {
 }
 
 class _LogMealSheetState extends State<LogMealSheet> {
+  late LogEntryMode _mode;
   late MealType _selectedMealType;
   late DateTime _selectedDate;
   late TimeOfDay _selectedTime;
   FeelingType? _selectedFeeling;
   int? _editingMealId;
+  int? _editingFeelingId;
   bool _isSaving = false;
 
   final List<_FoodRowControllers> _foodRows = [];
@@ -84,35 +99,49 @@ class _LogMealSheetState extends State<LogMealSheet> {
 
   DateTime _now() => (widget.nowProvider ?? DateTime.now)();
 
+  bool get _isEditing => _editingMealId != null || _editingFeelingId != null;
+
   @override
   void initState() {
     super.initState();
-    final existing = widget.existingMeal;
+    final existingMeal = widget.existingMeal;
+    final existingFeeling = widget.existingFeeling;
     final now = _now();
 
-    if (existing != null) {
-      _editingMealId = existing.id;
-      _selectedMealType = existing.mealType;
-      _selectedDate = DateKey.parse(existing.dateKey);
-      _selectedTime = TimeOfDay.fromDateTime(existing.loggedAt);
-      _selectedFeeling = existing.feeling;
-      _notesController = TextEditingController(text: existing.notes ?? '');
-      if (existing.foods.isEmpty) {
+    if (existingFeeling != null) {
+      _mode = LogEntryMode.feeling;
+      _editingFeelingId = existingFeeling.id;
+      _selectedMealType = _guessMealTypeForTime(existingFeeling.loggedAt);
+      _selectedDate = DateKey.parse(existingFeeling.dateKey);
+      _selectedTime = TimeOfDay.fromDateTime(existingFeeling.loggedAt);
+      _selectedFeeling = existingFeeling.feeling;
+      _notesController = TextEditingController(text: existingFeeling.notes ?? '');
+      _foodRows.add(_FoodRowControllers());
+    } else if (existingMeal != null) {
+      _mode = LogEntryMode.meal;
+      _editingMealId = existingMeal.id;
+      _selectedMealType = existingMeal.mealType;
+      _selectedDate = DateKey.parse(existingMeal.dateKey);
+      _selectedTime = TimeOfDay.fromDateTime(existingMeal.loggedAt);
+      _selectedFeeling = existingMeal.feeling;
+      _notesController = TextEditingController(text: existingMeal.notes ?? '');
+      if (existingMeal.foods.isEmpty) {
         _foodRows.add(_FoodRowControllers());
       } else {
-        for (final food in existing.foods) {
+        for (final food in existingMeal.foods) {
           _foodRows.add(
             _FoodRowControllers(name: food.name, portion: food.portion),
           );
         }
       }
     } else {
+      _mode = widget.initialMode;
       _selectedDate = widget.initialDate ?? DateTime(now.year, now.month, now.day);
       _selectedMealType = widget.initialMealType ?? _guessMealTypeForTime(now);
       _selectedTime = TimeOfDay.fromDateTime(now);
       _notesController = TextEditingController();
       _foodRows.add(_FoodRowControllers());
-      if (widget.initialMealType == null) {
+      if (_mode == LogEntryMode.meal && widget.initialMealType == null) {
         _selectFirstUnloggedSlotIfNeeded();
       }
     }
@@ -180,27 +209,6 @@ class _LogMealSheetState extends State<LogMealSheet> {
     });
   }
 
-  void _applySuggestion(FoodItemDraft suggestion) {
-    final emptyIndex = _foodRows.indexWhere(
-      (r) => r.nameController.text.trim().isEmpty,
-    );
-    if (emptyIndex != -1) {
-      setState(() {
-        _foodRows[emptyIndex].nameController.text = suggestion.name;
-        _foodRows[emptyIndex].portionController.text = suggestion.portion;
-      });
-    } else {
-      setState(() {
-        _foodRows.add(
-          _FoodRowControllers(
-            name: suggestion.name,
-            portion: suggestion.portion,
-          ),
-        );
-      });
-    }
-  }
-
   Future<void> _pickDate() async {
     final now = _now();
     final today = DateTime(now.year, now.month, now.day);
@@ -228,6 +236,42 @@ class _LogMealSheetState extends State<LogMealSheet> {
   }
 
   Future<void> _save() async {
+    final dateKey = DateKey.fromDate(_selectedDate);
+    final loggedAt = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      _selectedTime.hour,
+      _selectedTime.minute,
+    );
+
+    if (_mode == LogEntryMode.feeling) {
+      final feeling = _selectedFeeling;
+      if (feeling == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Select how you feel before saving.'),
+          ),
+        );
+        return;
+      }
+
+      setState(() => _isSaving = true);
+      try {
+        await widget.repository.saveFeeling(
+          dateKey: dateKey,
+          loggedAt: loggedAt,
+          feeling: feeling,
+          notes: _notesController.text,
+          existingFeelingId: _editingFeelingId,
+        );
+        if (mounted) Navigator.of(context).pop();
+      } finally {
+        if (mounted) setState(() => _isSaving = false);
+      }
+      return;
+    }
+
     final drafts = _foodRows
         .map(
           (r) => FoodItemDraft(
@@ -249,14 +293,6 @@ class _LogMealSheetState extends State<LogMealSheet> {
 
     setState(() => _isSaving = true);
     try {
-      final dateKey = DateKey.fromDate(_selectedDate);
-      final loggedAt = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        _selectedTime.hour,
-        _selectedTime.minute,
-      );
       await widget.repository.saveMeal(
         dateKey: dateKey,
         mealType: _selectedMealType,
@@ -274,15 +310,19 @@ class _LogMealSheetState extends State<LogMealSheet> {
 
   Future<void> _confirmDelete() async {
     final mealId = _editingMealId;
-    if (mealId == null) return;
+    final feelingId = _editingFeelingId;
+    if (mealId == null && feelingId == null) return;
 
+    final isFeeling = feelingId != null;
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.canvas,
-        title: const Text('Remove this meal?'),
+        title: Text(isFeeling ? 'Remove this check-in?' : 'Remove this meal?'),
         content: Text(
-          'This will remove ${_selectedMealType.label} from ${DateKey.formatHeaderChip(_selectedDate)}.',
+          isFeeling
+              ? 'This will remove this feeling check-in from ${DateKey.formatHeaderChip(_selectedDate)}.'
+              : 'This will remove ${_selectedMealType.label} from ${DateKey.formatHeaderChip(_selectedDate)}.',
         ),
         actions: [
           TextButton(
@@ -299,7 +339,11 @@ class _LogMealSheetState extends State<LogMealSheet> {
     );
 
     if (shouldDelete == true) {
-      await widget.repository.deleteMeal(mealId);
+      if (feelingId != null) {
+        await widget.repository.deleteFeeling(feelingId);
+      } else if (mealId != null) {
+        await widget.repository.deleteMeal(mealId);
+      }
       if (mounted) Navigator.of(context).pop();
     }
   }
@@ -339,7 +383,7 @@ class _LogMealSheetState extends State<LogMealSheet> {
                   icon: const Icon(Icons.close, color: AppColors.ink, size: 28),
                 ),
                 const Spacer(),
-                if (_editingMealId != null)
+                if (_isEditing)
                   TextButton.icon(
                     onPressed: _confirmDelete,
                     icon: const Icon(
@@ -364,38 +408,102 @@ class _LogMealSheetState extends State<LogMealSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('What did you eat?', style: textTheme.headlineMedium),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Meal',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.mutedInk,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: MealType.values.map((type) {
-                      final isSelected = type == _selectedMealType;
-                      return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            right: type == MealType.dinner ? 0 : 8,
-                          ),
-                          child: _MealTypeTile(
-                            mealType: type,
-                            selected: isSelected,
-                            onTap: () {
-                              setState(() {
-                                _selectedMealType = type;
-                              });
-                            },
+                  if (!_isEditing) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: NeoPillButton(
+                            key: const Key('mode_meal_button'),
+                            color: _mode == LogEntryMode.meal
+                                ? AppColors.breakfastYellow
+                                : AppColors.surface,
+                            selected: _mode == LogEntryMode.meal,
+                            shadowOffset: _mode == LogEntryMode.meal
+                                ? const Offset(2, 2.5)
+                                : Offset.zero,
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            onTap: () => setState(() => _mode = LogEntryMode.meal),
+                            child: Center(
+                              child: Text(
+                                'Meal',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: _mode == LogEntryMode.meal
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      );
-                    }).toList(),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: NeoPillButton(
+                            key: const Key('mode_feeling_button'),
+                            color: _mode == LogEntryMode.feeling
+                                ? AppColors.breakfastYellow
+                                : AppColors.surface,
+                            selected: _mode == LogEntryMode.feeling,
+                            shadowOffset: _mode == LogEntryMode.feeling
+                                ? const Offset(2, 2.5)
+                                : Offset.zero,
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            onTap: () =>
+                                setState(() => _mode = LogEntryMode.feeling),
+                            child: Center(
+                              child: Text(
+                                'How you feel',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: _mode == LogEntryMode.feeling
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  Text(
+                    _mode == LogEntryMode.feeling
+                        ? 'How do you feel?'
+                        : 'What did you eat?',
+                    style: textTheme.headlineMedium,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
+                  if (_mode == LogEntryMode.meal) ...[
+                    Text(
+                      'Meal',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.mutedInk,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: MealType.values.map((type) {
+                        final isSelected = type == _selectedMealType;
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: type == MealType.dinner ? 0 : 8,
+                            ),
+                            child: _MealTypeTile(
+                              mealType: type,
+                              selected: isSelected,
+                              onTap: () {
+                                setState(() {
+                                  _selectedMealType = type;
+                                });
+                              },
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   Row(
                     children: [
                       Expanded(
@@ -462,77 +570,51 @@ class _LogMealSheetState extends State<LogMealSheet> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Foods',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.mutedInk,
-                      fontWeight: FontWeight.w600,
+                  if (_mode == LogEntryMode.meal) ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      'Foods',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.mutedInk,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (var i = 0; i < _foodRows.length; i++) ...[
-                    _FoodInputRow(
-                      controllers: _foodRows[i],
-                      onRemove: () => _removeFoodRow(i),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  DashedBorderCard(
-                    borderRadius: 999,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 12,
-                    ),
-                    onTap: _addFoodRow,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.add, size: 19, color: AppColors.ink),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Add another food',
-                          style: textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_recentSuggestions.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 34,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _recentSuggestions.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (context, index) {
-                          final s = _recentSuggestions[index];
-                          final label = s.portion.isEmpty
-                              ? s.name
-                              : '${s.name} · ${s.portion}';
-                          return ActionChip(
-                            label: Text(
-                              label,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.ink,
-                              ),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < _foodRows.length; i++) ...[
+                      _FoodInputRow(
+                        controllers: _foodRows[i],
+                        suggestions: _recentSuggestions,
+                        onRemove: () => _removeFoodRow(i),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    DashedBorderCard(
+                      borderRadius: 999,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      onTap: _addFoodRow,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.add, size: 19, color: AppColors.ink),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Add another food',
+                            style: textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
-                            backgroundColor: AppColors.surface,
-                            side: const BorderSide(color: AppColors.mutedBorder),
-                            shape: const StadiumBorder(),
-                            onPressed: () => _applySuggestion(s),
-                          );
-                        },
+                          ),
+                        ],
                       ),
                     ),
                   ],
                   const SizedBox(height: 20),
                   Text(
-                    'How did you feel after?',
+                    _mode == LogEntryMode.feeling
+                        ? 'How are you feeling?'
+                        : 'How did you feel after?',
                     style: textTheme.bodyMedium?.copyWith(
                       color: AppColors.mutedInk,
                       fontWeight: FontWeight.w600,
@@ -596,7 +678,9 @@ class _LogMealSheetState extends State<LogMealSheet> {
                       style: textTheme.bodyMedium,
                       decoration: InputDecoration(
                         border: InputBorder.none,
-                        hintText: 'Any notes? e.g. ate late',
+                        hintText: _mode == LogEntryMode.feeling
+                            ? 'Any notes? e.g. mild bloating after walk'
+                            : 'Any notes? e.g. ate late',
                         hintStyle: textTheme.bodyMedium?.copyWith(
                           color: AppColors.mutedInk.withValues(alpha: 0.7),
                         ),
@@ -707,11 +791,31 @@ class _MealTypeTile extends StatelessWidget {
 class _FoodInputRow extends StatelessWidget {
   const _FoodInputRow({
     required this.controllers,
+    required this.suggestions,
     required this.onRemove,
   });
 
   final _FoodRowControllers controllers;
+  final List<FoodItemDraft> suggestions;
   final VoidCallback onRemove;
+
+  Iterable<FoodItemDraft> _buildOptions(TextEditingValue textEditingValue) {
+    final query = textEditingValue.text.trim().toLowerCase();
+    if (query.isEmpty || suggestions.isEmpty) {
+      return const Iterable<FoodItemDraft>.empty();
+    }
+    final prefixMatches = <FoodItemDraft>[];
+    final substringMatches = <FoodItemDraft>[];
+    for (final item in suggestions) {
+      final lower = item.name.toLowerCase();
+      if (lower.startsWith(query)) {
+        prefixMatches.add(item);
+      } else if (lower.contains(query)) {
+        substringMatches.add(item);
+      }
+    }
+    return [...prefixMatches, ...substringMatches];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -728,18 +832,124 @@ class _FoodInputRow extends StatelessWidget {
         children: [
           Expanded(
             flex: 3,
-            child: TextField(
-              controller: controllers.nameController,
-              focusNode: controllers.nameFocus,
-              textCapitalization: TextCapitalization.sentences,
-              style: textTheme.bodyLarge,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: 'Chapati',
-                hintStyle: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.mutedBorder,
-                ),
-              ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return RawAutocomplete<FoodItemDraft>(
+                  textEditingController: controllers.nameController,
+                  focusNode: controllers.nameFocus,
+                  displayStringForOption: (option) => option.name,
+                  optionsBuilder: _buildOptions,
+                  onSelected: (selection) {
+                    if (controllers.portionController.text.trim().isEmpty &&
+                        selection.portion.isNotEmpty) {
+                      controllers.portionController.text = selection.portion;
+                    }
+                  },
+                  fieldViewBuilder: (
+                    context,
+                    textEditingController,
+                    focusNode,
+                    onFieldSubmitted,
+                  ) {
+                    return TextField(
+                      controller: textEditingController,
+                      focusNode: focusNode,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: textTheme.bodyLarge,
+                      onSubmitted: (_) => onFieldSubmitted(),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        hintText: 'Chapati',
+                        hintStyle: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.mutedBorder,
+                        ),
+                      ),
+                    );
+                  },
+                  optionsViewBuilder: (context, onSelected, options) {
+                    final optionList = options.toList();
+                    return Align(
+                      alignment: Alignment.topLeft,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: Container(
+                          width: constraints.maxWidth,
+                          margin: const EdgeInsets.only(top: 6),
+                          constraints: const BoxConstraints(maxHeight: 200),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.ink, width: 1.8),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: AppColors.ink,
+                                offset: Offset(2, 3),
+                                blurRadius: 0,
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: ListView.separated(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              shrinkWrap: true,
+                              itemCount: optionList.length,
+                              separatorBuilder: (_, _) => const Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: Color(0xFFEEE6DC),
+                              ),
+                              itemBuilder: (context, index) {
+                                final option = optionList[index];
+                                final highlight =
+                                    AutocompleteHighlightedOption.of(context) ==
+                                        index;
+                                return InkWell(
+                                  onTap: () => onSelected(option),
+                                  child: Container(
+                                    color: highlight
+                                        ? AppColors.canvas
+                                        : Colors.transparent,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            option.name,
+                                            overflow: TextOverflow.ellipsis,
+                                            style:
+                                                textTheme.bodyMedium?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.ink,
+                                            ),
+                                          ),
+                                        ),
+                                        if (option.portion.isNotEmpty) ...[
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            option.portion,
+                                            style:
+                                                textTheme.bodySmall?.copyWith(
+                                              color: AppColors.mutedInk,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
             ),
           ),
           Container(
