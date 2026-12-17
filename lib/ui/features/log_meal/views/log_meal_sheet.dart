@@ -92,10 +92,12 @@ class _LogMealSheetState extends State<LogMealSheet> {
   int? _editingMealId;
   int? _editingFeelingId;
   bool _isSaving = false;
+  bool _hasCustomTime = false;
 
   final List<_FoodRowControllers> _foodRows = [];
   late final TextEditingController _notesController;
   List<FoodItemDraft> _recentSuggestions = const [];
+  List<NotificationSlot> _notificationSlots = const [];
 
   DateTime _now() => (widget.nowProvider ?? DateTime.now)();
 
@@ -138,7 +140,9 @@ class _LogMealSheetState extends State<LogMealSheet> {
       _mode = widget.initialMode;
       _selectedDate = widget.initialDate ?? DateTime(now.year, now.month, now.day);
       _selectedMealType = widget.initialMealType ?? _guessMealTypeForTime(now);
-      _selectedTime = TimeOfDay.fromDateTime(now);
+      _selectedTime = _mode == LogEntryMode.meal
+          ? _defaultTimeForMealType(_selectedMealType)
+          : TimeOfDay.fromDateTime(now);
       _notesController = TextEditingController();
       _foodRows.add(_FoodRowControllers());
       if (_mode == LogEntryMode.meal && widget.initialMealType == null) {
@@ -146,7 +150,47 @@ class _LogMealSheetState extends State<LogMealSheet> {
       }
     }
 
+    _loadNotificationSlots();
     _loadSuggestions();
+  }
+
+  TimeOfDay _defaultTimeForMealType(MealType mealType) {
+    final targetSlotId = switch (mealType) {
+      MealType.breakfast => 101,
+      MealType.lunch => 103,
+      MealType.snack => 104,
+      MealType.dinner => 105,
+    };
+
+    for (final slot in _notificationSlots) {
+      if (slot.id == targetSlotId) {
+        return TimeOfDay(hour: slot.hour, minute: slot.minute);
+      }
+    }
+
+    for (final slot in _notificationSlots) {
+      if (slot.title.toLowerCase().contains(mealType.key)) {
+        return TimeOfDay(hour: slot.hour, minute: slot.minute);
+      }
+    }
+
+    return switch (mealType) {
+      MealType.breakfast => const TimeOfDay(hour: 10, minute: 0),
+      MealType.lunch => const TimeOfDay(hour: 14, minute: 0),
+      MealType.snack => const TimeOfDay(hour: 18, minute: 0),
+      MealType.dinner => const TimeOfDay(hour: 22, minute: 0),
+    };
+  }
+
+  Future<void> _loadNotificationSlots() async {
+    final slots = await widget.repository.getNotificationSlots();
+    if (!mounted) return;
+    setState(() {
+      _notificationSlots = slots;
+      if (!_isEditing && !_hasCustomTime && _mode == LogEntryMode.meal) {
+        _selectedTime = _defaultTimeForMealType(_selectedMealType);
+      }
+    });
   }
 
   MealType _guessMealTypeForTime(DateTime dt) {
@@ -175,6 +219,9 @@ class _LogMealSheetState extends State<LogMealSheet> {
 
     setState(() {
       _selectedMealType = MealType.snack;
+      if (!_isEditing && !_hasCustomTime && _mode == LogEntryMode.meal) {
+        _selectedTime = _defaultTimeForMealType(_selectedMealType);
+      }
     });
   }
 
@@ -232,6 +279,7 @@ class _LogMealSheetState extends State<LogMealSheet> {
     if (picked == null || !mounted) return;
     setState(() {
       _selectedTime = picked;
+      _hasCustomTime = true;
     });
   }
 
@@ -422,7 +470,14 @@ class _LogMealSheetState extends State<LogMealSheet> {
                                 ? const Offset(2, 2.5)
                                 : Offset.zero,
                             padding: const EdgeInsets.symmetric(vertical: 9),
-                            onTap: () => setState(() => _mode = LogEntryMode.meal),
+                            onTap: () => setState(() {
+                              _mode = LogEntryMode.meal;
+                              if (!_isEditing && !_hasCustomTime) {
+                                _selectedTime = _defaultTimeForMealType(
+                                  _selectedMealType,
+                                );
+                              }
+                            }),
                             child: Center(
                               child: Text(
                                 'Meal',
@@ -447,8 +502,12 @@ class _LogMealSheetState extends State<LogMealSheet> {
                                 ? const Offset(2, 2.5)
                                 : Offset.zero,
                             padding: const EdgeInsets.symmetric(vertical: 9),
-                            onTap: () =>
-                                setState(() => _mode = LogEntryMode.feeling),
+                            onTap: () => setState(() {
+                              _mode = LogEntryMode.feeling;
+                              if (!_isEditing && !_hasCustomTime) {
+                                _selectedTime = TimeOfDay.fromDateTime(_now());
+                              }
+                            }),
                             child: Center(
                               child: Text(
                                 'How you feel',
@@ -495,6 +554,9 @@ class _LogMealSheetState extends State<LogMealSheet> {
                               onTap: () {
                                 setState(() {
                                   _selectedMealType = type;
+                                  if (!_isEditing && !_hasCustomTime) {
+                                    _selectedTime = _defaultTimeForMealType(type);
+                                  }
                                 });
                               },
                             ),
