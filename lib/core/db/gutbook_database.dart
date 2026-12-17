@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:gutbook/core/db/db_factory.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -7,7 +9,7 @@ class GutBookDatabase {
     this._customPath,
   });
 
-  static const int _version = 2;
+  static const int _version = 3;
   static const String _dbName = 'gutbook.db';
 
   final DatabaseFactory? _databaseFactory;
@@ -22,8 +24,9 @@ class GutBookDatabase {
   }
 
   Future<Database> _open() async {
-    final factory = _databaseFactory ?? databaseFactory;
-    final path = _customPath ?? p.join(await factory.getDatabasesPath(), _dbName);
+    final factory = _databaseFactory ?? defaultDatabaseFactory;
+    final path = _customPath ??
+        (kIsWeb ? _dbName : p.join(await factory.getDatabasesPath(), _dbName));
 
     return factory.openDatabase(
       path,
@@ -39,6 +42,9 @@ class GutBookDatabase {
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
             await _migrateV1ToV2(db);
+          }
+          if (oldVersion < 3) {
+            await _migrateV2ToV3(db);
           }
         },
       ),
@@ -72,6 +78,18 @@ class GutBookDatabase {
     } finally {
       await db.execute('PRAGMA foreign_keys = ON');
     }
+  }
+
+  Future<void> _migrateV2ToV3(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS user_profile (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        name TEXT NOT NULL DEFAULT '',
+        age TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL
+      )
+    ''');
   }
 
   Future<void> _createSchema(Database db) async {
@@ -116,6 +134,16 @@ class GutBookDatabase {
         title TEXT NOT NULL,
         body TEXT NOT NULL,
         enabled INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE user_profile (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        name TEXT NOT NULL DEFAULT '',
+        age TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL
       )
     ''');
 

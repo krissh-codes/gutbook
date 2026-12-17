@@ -8,9 +8,9 @@ import 'package:gutbook/ui/features/history/view_models/history_view_model.dart'
 import 'package:gutbook/ui/features/history/views/history_screen.dart';
 import 'package:gutbook/ui/features/log_meal/views/log_meal_sheet.dart';
 import 'package:gutbook/ui/features/settings/view_models/settings_view_model.dart';
-import 'package:gutbook/ui/features/settings/views/settings_screen.dart';
 import 'package:gutbook/ui/features/today/view_models/today_view_model.dart';
 import 'package:gutbook/ui/features/today/views/today_screen.dart';
+import 'package:gutbook/ui/features/you/views/you_screen.dart';
 
 class GutBookShell extends StatefulWidget {
   const GutBookShell({
@@ -34,6 +34,7 @@ class _GutBookShellState extends State<GutBookShell> {
   late final TodayViewModel _todayVm;
   late final HistoryViewModel _historyVm;
   late final DoctorViewModel _doctorVm;
+  late final SettingsViewModel _youVm;
 
   @override
   void initState() {
@@ -51,6 +52,10 @@ class _GutBookShellState extends State<GutBookShell> {
       repository: widget.repository,
       nowProvider: widget.nowProvider,
     )..load();
+    _youVm = SettingsViewModel(
+      repository: widget.repository,
+      onSyncReminders: widget.onSyncReminders,
+    )..load();
   }
 
   @override
@@ -59,6 +64,7 @@ class _GutBookShellState extends State<GutBookShell> {
     _todayVm.dispose();
     _historyVm.dispose();
     _doctorVm.dispose();
+    _youVm.dispose();
     super.dispose();
   }
 
@@ -86,12 +92,8 @@ class _GutBookShellState extends State<GutBookShell> {
     );
   }
 
-  void _openSettings() {
-    SettingsScreen.open(
-      context,
-      repository: widget.repository,
-      onSyncReminders: widget.onSyncReminders,
-    );
+  void _openExport() {
+    DoctorScreen.open(context, viewModel: _doctorVm);
   }
 
   double get _currentPageValue {
@@ -128,11 +130,12 @@ class _GutBookShellState extends State<GutBookShell> {
             viewModel: _historyVm,
             onEditMeal: (meal) => _openAddMeal(existingMeal: meal),
             onAddMealForDate: (date) => _openAddMeal(date: date),
-            onOpenSettings: _openSettings,
+            onOpenExport: _openExport,
           ),
-          DoctorScreen(
-            viewModel: _doctorVm,
-            onOpenSettings: _openSettings,
+          YouScreen(
+            repository: widget.repository,
+            viewModel: _youVm,
+            onSyncReminders: widget.onSyncReminders,
           ),
         ],
       ),
@@ -248,8 +251,8 @@ class _FloatingBottomBar extends StatelessWidget {
                   SizedBox(
                     width: tabWidth,
                     child: _NavTabButton(
-                      icon: Icons.ios_share_outlined,
-                      label: 'Doctor',
+                      icon: Icons.person_outline,
+                      label: 'You',
                       activeFactor: (pageOffset - 1.0).clamp(0.0, 1.0),
                       onTap: () => onSelectTab(2),
                     ),

@@ -19,7 +19,7 @@ class NotificationService {
   bool _initialized = false;
 
   Future<void> initialize() async {
-    if (_initialized) return;
+    if (kIsWeb || _initialized) return;
 
     tz_data.initializeTimeZones();
     try {
@@ -55,6 +55,7 @@ class NotificationService {
   }
 
   Future<void> syncDailyReminders(List<NotificationSlot> slots) async {
+    if (kIsWeb) return;
     if (!_initialized) {
       await initialize();
     }

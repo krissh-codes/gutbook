@@ -21,12 +21,26 @@ class SettingsViewModel extends ChangeNotifier {
   List<NotificationSlot> _slots = const [];
   List<NotificationSlot> get slots => _slots;
 
+  UserProfile _userProfile = const UserProfile();
+  UserProfile get userProfile => _userProfile;
+
   String? _syncWarning;
   String? get syncWarning => _syncWarning;
 
   Future<void> load() async {
-    _slots = await _repository.getNotificationSlots();
+    final results = await Future.wait([
+      _repository.getNotificationSlots(),
+      _repository.getUserProfile(),
+    ]);
+    _slots = results[0] as List<NotificationSlot>;
+    _userProfile = results[1] as UserProfile;
     _isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> saveUserProfile(UserProfile profile) async {
+    await _repository.saveUserProfile(profile);
+    _userProfile = await _repository.getUserProfile();
     notifyListeners();
   }
 
