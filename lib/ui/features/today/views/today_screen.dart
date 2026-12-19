@@ -38,59 +38,34 @@ class TodayScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: AppColors.ink,
-                              width: 1.4,
-                            ),
-                          ),
-                          child: Text(
-                            DateKey.formatHeaderChip(viewModel.today),
-                            style: textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text('Today', style: textTheme.headlineLarge),
-                      ],
+                    Expanded(
+                      child: Text(
+                        viewModel.greeting,
+                        style: textTheme.headlineLarge,
+                      ),
                     ),
-                    const Spacer(),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: NeoPillButton(
-                        color: AppColors.breakfastYellow,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        shadowOffset: const Offset(2, 3),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const StreakFlameIcon(size: 17),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${viewModel.streak}-day streak',
-                              style: textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                    const SizedBox(width: 12),
+                    NeoPillButton(
+                      color: AppColors.breakfastYellow,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      shadowOffset: const Offset(2, 3),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const StreakFlameIcon(size: 17),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${viewModel.streak}-day streak',
+                            style: textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

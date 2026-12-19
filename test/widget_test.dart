@@ -47,8 +47,8 @@ void main() {
     await pumpUntilFound(tester, find.text('0 of 8 glasses'));
 
     // Today screen initial state
-    expect(find.text('Tue, 8 Dec'), findsOneWidget);
-    expect(find.text('Today'), findsWidgets);
+    expect(find.text('Tue, 8 Dec'), findsNothing);
+    expect(find.text('Good evening'), findsOneWidget);
     expect(find.text('0-day streak'), findsOneWidget);
     expect(find.text('0 of 8 glasses'), findsOneWidget);
     expect(find.text('Nothing yet. Tap + when you eat.'), findsNWidgets(3));
@@ -178,7 +178,7 @@ void main() {
       1200,
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tue, 8 Dec'), findsOneWidget);
+    expect(find.text('Good evening'), findsOneWidget);
     await pumpUntilFound(tester, find.text('1 of 6 glasses'));
     expect(find.text('1 of 6 glasses'), findsOneWidget);
     expect(

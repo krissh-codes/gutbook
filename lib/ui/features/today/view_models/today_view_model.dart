@@ -26,6 +26,20 @@ class TodayViewModel extends ChangeNotifier {
   int _streak = 0;
   int get streak => _streak;
 
+  String _userName = '';
+
+  String get greeting {
+    final hour = _today.hour;
+    final prefix = hour < 12
+        ? 'Good morning'
+        : hour < 17
+            ? 'Good afternoon'
+            : 'Good evening';
+    final trimmedName = _userName.trim();
+    if (trimmedName.isEmpty) return prefix;
+    return '$prefix, $trimmedName';
+  }
+
   bool _disposed = false;
 
   Future<void> load() async {
@@ -34,10 +48,13 @@ class TodayViewModel extends ChangeNotifier {
     final results = await Future.wait([
       _repository.getDayDiary(todayKey),
       _repository.getAllLoggedDateKeys(),
+      _repository.getUserProfile(),
     ]);
     if (_disposed) return;
     _diary = results[0] as DayDiary;
     final loggedKeys = results[1] as Set<String>;
+    final profile = results[2] as UserProfile;
+    _userName = profile.name;
     _streak = StreakCalculator.calculate(
       loggedDateKeys: loggedKeys,
       todayKey: todayKey,
