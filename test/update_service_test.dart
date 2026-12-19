@@ -109,6 +109,35 @@ void main() {
       );
       expect(installedPath, '/tmp/updates/gutbook-v1.0.2.apk');
     });
+
+    test('parses SHA-256 checksum and rejects non-HTTPS download URLs', () async {
+      final hash = 'a' * 64;
+      final release = ReleaseInfo.fromGitHubJson({
+        'tag_name': 'v1.0.4',
+        'name': 'GutBook v1.0.4',
+        'body': '**Android Universal APK**\n- SHA-256: `$hash`',
+        'html_url': 'https://github.com/krissh-codes/gutbook/releases/tag/v1.0.4',
+        'assets': [
+          {
+            'name': 'gutbook-v1.0.4.apk',
+            'size': 1234,
+            'browser_download_url': 'http://example.com/gutbook-v1.0.4.apk',
+          },
+        ],
+      });
+
+      expect(release?.expectedSha256, hash);
+
+      final service = UpdateService();
+      await expectLater(
+        () => service.downloadAndInstall(release!),
+        throwsA(isA<StateError>()),
+      );
+      await expectLater(
+        () => service.openReleasePage('http://example.com'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
   });
 
   group('AppUpdateSection & Startup Dialog', () {

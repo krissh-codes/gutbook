@@ -5,6 +5,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 Future<String> fetchLatestReleaseJson(Uri uri) async {
+  if (uri.scheme != 'https') {
+    throw ArgumentError.value(uri, 'uri', 'Only HTTPS URLs are allowed.');
+  }
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
   try {
     final request = await client.getUrl(uri);
@@ -29,6 +32,14 @@ Future<String> downloadApkFile(
   String fileName, {
   void Function(double progress)? onProgress,
 }) async {
+  if (uri.scheme != 'https') {
+    throw ArgumentError.value(uri, 'uri', 'Only HTTPS URLs are allowed.');
+  }
+  final safeName = p.basename(fileName.trim());
+  if (safeName.isEmpty || safeName == '.' || safeName == '..') {
+    throw ArgumentError.value(fileName, 'fileName', 'Invalid APK file name.');
+  }
+
   final tempDir = await getTemporaryDirectory();
   final updatesDir = Directory(p.join(tempDir.path, 'updates'));
   if (!await updatesDir.exists()) {
@@ -44,7 +55,7 @@ Future<String> downloadApkFile(
     }
   }
 
-  final targetFile = File(p.join(updatesDir.path, fileName));
+  final targetFile = File(p.join(updatesDir.path, safeName));
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final request = await client.getUrl(uri);

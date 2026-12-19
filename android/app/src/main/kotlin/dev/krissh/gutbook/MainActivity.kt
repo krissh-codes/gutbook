@@ -14,6 +14,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     private val channelName = "dev.krissh.gutbook/downloads"
@@ -136,6 +137,19 @@ class MainActivity : FlutterActivity() {
                                 result.error("FILE_NOT_FOUND", "APK file does not exist", null)
                                 return@setMethodCallHandler
                             }
+                            val expectedSha256 = call.argument<String>("expectedSha256")?.lowercase()
+                            if (!expectedSha256.isNullOrBlank()) {
+                                val actualSha256 = sha256Hex(apkFile)
+                                if (actualSha256 != expectedSha256) {
+                                    apkFile.delete()
+                                    result.error(
+                                        "CHECKSUM_MISMATCH",
+                                        "Downloaded APK checksum verification failed",
+                                        null
+                                    )
+                                    return@setMethodCallHandler
+                                }
+                            }
                             val apkUri = FileProvider.getUriForFile(
                                 this,
                                 "${applicationContext.packageName}.update_fileprovider",
@@ -154,12 +168,13 @@ class MainActivity : FlutterActivity() {
                     }
                     "openUrl" -> {
                         val url = call.argument<String>("url")
-                        if (url.isNullOrBlank()) {
-                            result.error("INVALID_ARGS", "Missing url", null)
+                        val parsed = if (url.isNullOrBlank()) null else Uri.parse(url)
+                        if (parsed == null || (parsed.scheme != "https" && parsed.scheme != "http")) {
+                            result.error("INVALID_ARGS", "Only HTTP/HTTPS URLs are allowed", null)
                             return@setMethodCallHandler
                         }
                         try {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                            val intent = Intent(Intent.ACTION_VIEW, parsed).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             startActivity(intent)
@@ -242,5 +257,18 @@ class MainActivity : FlutterActivity() {
                 "displayLocation" to "Downloads/GutBook/$fileName"
             )
         }
+    }
+
+    private fun sha256Hex(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }

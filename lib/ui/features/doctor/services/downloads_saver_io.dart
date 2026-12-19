@@ -29,11 +29,15 @@ class AndroidDownloadsSaver {
     required String mimeType,
     required Uint8List bytes,
   }) async {
+    final safeName = p.basename(fileName.trim());
+    if (safeName.isEmpty || safeName == '.' || safeName == '..') {
+      throw ArgumentError.value(fileName, 'fileName', 'Invalid file name.');
+    }
     if (Platform.isAndroid) {
       final result = await _channel.invokeMapMethod<String, dynamic>(
         'saveFileToDownloads',
         <String, dynamic>{
-          'fileName': fileName,
+          'fileName': safeName,
           'mimeType': mimeType,
           'bytes': bytes,
         },
@@ -41,7 +45,7 @@ class AndroidDownloadsSaver {
       if (result != null) {
         return SavedFileResult(
           displayLocation:
-              result['displayLocation'] as String? ?? 'Downloads/$fileName',
+              result['displayLocation'] as String? ?? 'Downloads/$safeName',
           uri: result['uri'] as String?,
           path: result['path'] as String?,
         );
@@ -49,7 +53,7 @@ class AndroidDownloadsSaver {
     }
 
     final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, fileName));
+    final file = File(p.join(dir.path, safeName));
     await file.writeAsBytes(bytes, flush: true);
     return SavedFileResult(
       displayLocation: file.path,
@@ -62,8 +66,12 @@ class AndroidDownloadsSaver {
     required String mimeType,
     required Uint8List bytes,
   }) async {
+    final safeName = p.basename(fileName.trim());
+    if (safeName.isEmpty || safeName == '.' || safeName == '..') {
+      throw ArgumentError.value(fileName, 'fileName', 'Invalid file name.');
+    }
     final tempDir = await getTemporaryDirectory();
-    final tempFile = File(p.join(tempDir.path, fileName));
+    final tempFile = File(p.join(tempDir.path, safeName));
     await tempFile.writeAsBytes(bytes, flush: true);
     return XFile(tempFile.path, mimeType: mimeType);
   }

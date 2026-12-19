@@ -72,6 +72,7 @@ class ReleaseInfo {
     this.apkDownloadUrl,
     this.apkFileName,
     this.apkSizeBytes,
+    this.expectedSha256,
   });
 
   final String tagName;
@@ -82,6 +83,11 @@ class ReleaseInfo {
   final String? apkDownloadUrl;
   final String? apkFileName;
   final int? apkSizeBytes;
+  final String? expectedSha256;
+
+  static final RegExp _sha256Pattern = RegExp(
+    r'SHA-256:\s*`?([0-9a-fA-F]{64})`?',
+  );
 
   static ReleaseInfo? fromGitHubJson(Map<String, dynamic> json) {
     final tagName = (json['tag_name'] as String?)?.trim() ?? '';
@@ -115,6 +121,9 @@ class ReleaseInfo {
       }
     }
 
+    final shaMatch = _sha256Pattern.firstMatch(body);
+    final expectedSha256 = shaMatch?.group(1)?.toLowerCase();
+
     return ReleaseInfo(
       tagName: tagName,
       version: version,
@@ -124,6 +133,7 @@ class ReleaseInfo {
       apkDownloadUrl: apkUrl,
       apkFileName: apkName,
       apkSizeBytes: apkSize,
+      expectedSha256: expectedSha256,
     );
   }
 }
@@ -269,8 +279,11 @@ class UpdateService {
     if (downloadUrl == null || downloadUrl.isEmpty) {
       throw StateError('This release does not include an Android APK asset.');
     }
+    final uri = Uri.tryParse(downloadUrl);
+    if (uri == null || uri.scheme != 'https') {
+      throw StateError('Release APK URL must use HTTPS.');
+    }
     final fileName = release.apkFileName ?? 'gutbook-${release.tagName}.apk';
-    final uri = Uri.parse(downloadUrl);
 
     final apkPath = apkDownloader != null
         ? await apkDownloader!(uri, fileName, onProgress)
@@ -285,7 +298,11 @@ class UpdateService {
 
     final status = await _channel.invokeMethod<String>(
       'installApk',
-      {'path': apkPath},
+      {
+        'path': apkPath,
+        if (release.expectedSha256 != null)
+          'expectedSha256': release.expectedSha256,
+      },
     );
     switch (status) {
       case 'started':
@@ -298,12 +315,17 @@ class UpdateService {
   }
 
   Future<void> openReleasePage(String url) async {
-    if (url.trim().isEmpty) return;
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.scheme != 'https') {
+      throw ArgumentError.value(url, 'url', 'Only HTTPS URLs are allowed.');
+    }
     if (urlOpener != null) {
-      await urlOpener!(url);
+      await urlOpener!(trimmed);
       return;
     }
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    await _channel.invokeMethod<bool>('openUrl', {'url': url});
+    await _channel.invokeMethod<bool>('openUrl', {'url': trimmed});
   }
 }
