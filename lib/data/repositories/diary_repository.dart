@@ -13,11 +13,17 @@ class DiaryRepository extends ChangeNotifier {
     final meals = await getMealsInRange(dateKey, dateKey);
     final feelings = await getFeelingsInRange(dateKey, dateKey);
     final waterMap = await getWaterLogsInRange(dateKey, dateKey);
+    final waterLog = waterMap[dateKey] ??
+        WaterLog(
+          dateKey: dateKey,
+          glasses: 0,
+          targetGlasses: await getWaterTarget(),
+        );
 
     return DayDiary(
       dateKey: dateKey,
       meals: meals,
-      waterLog: waterMap[dateKey] ?? WaterLog(dateKey: dateKey, glasses: 0),
+      waterLog: waterLog,
       feelings: feelings,
     );
   }
@@ -332,6 +338,7 @@ class DiaryRepository extends ChangeNotifier {
 
   Future<void> setWaterGlasses(String dateKey, int glasses) async {
     final clamped = glasses.clamp(0, 20);
+    final target = await getWaterTarget();
     final db = await _database.database;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     await db.insert(
@@ -339,7 +346,7 @@ class DiaryRepository extends ChangeNotifier {
       {
         'date_key': dateKey,
         'glasses': clamped,
-        'target_glasses': WaterLog.defaultTarget,
+        'target_glasses': target,
         'updated_at': nowMs,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -661,10 +668,14 @@ class DiaryRepository extends ChangeNotifier {
     );
     if (rows.isEmpty) return const UserProfile();
     final row = rows.first;
+    final rawTarget = row['water_target'] as int?;
     return UserProfile(
       name: (row['name'] as String?) ?? '',
       age: (row['age'] as String?) ?? '',
       notes: (row['notes'] as String?) ?? '',
+      waterTarget: rawTarget == null
+          ? WaterLog.defaultTarget
+          : rawTarget.clamp(WaterLog.minTarget, WaterLog.maxTarget),
     );
   }
 
@@ -677,10 +688,63 @@ class DiaryRepository extends ChangeNotifier {
         'name': profile.name.trim(),
         'age': profile.age.trim(),
         'notes': profile.notes.trim(),
+        'water_target':
+            profile.waterTarget.clamp(WaterLog.minTarget, WaterLog.maxTarget),
         'updated_at': DateTime.now().millisecondsSinceEpoch,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+    notifyListeners();
+  }
+
+  Future<int> getWaterTarget() async {
+    final profile = await getUserProfile();
+    return profile.waterTarget;
+  }
+
+  Future<void> setWaterTarget(int targetGlasses, {String? dateKey}) async {
+    final clamped = targetGlasses.clamp(WaterLog.minTarget, WaterLog.maxTarget);
+    final db = await _database.database;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'user_profile',
+        where: 'id = 1',
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        await txn.insert('user_profile', {
+          'id': 1,
+          'name': '',
+          'age': '',
+          'notes': '',
+          'water_target': clamped,
+          'updated_at': nowMs,
+        });
+      } else {
+        await txn.update(
+          'user_profile',
+          {
+            'water_target': clamped,
+            'updated_at': nowMs,
+          },
+          where: 'id = 1',
+        );
+      }
+
+      if (dateKey != null) {
+        await txn.update(
+          'water_logs',
+          {
+            'target_glasses': clamped,
+            'updated_at': nowMs,
+          },
+          where: 'date_key = ?',
+          whereArgs: [dateKey],
+        );
+      }
+    });
     notifyListeners();
   }
 }

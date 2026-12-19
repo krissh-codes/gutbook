@@ -125,6 +125,8 @@ class WaterLog {
   });
 
   static const int defaultTarget = 8;
+  static const int minTarget = 1;
+  static const int maxTarget = 20;
 
   final String dateKey;
   final int glasses;
@@ -197,11 +199,13 @@ class UserProfile {
     this.name = '',
     this.age = '',
     this.notes = '',
+    this.waterTarget = WaterLog.defaultTarget,
   });
 
   final String name;
   final String age;
   final String notes;
+  final int waterTarget;
 
   bool get isEmpty =>
       name.trim().isEmpty && age.trim().isEmpty && notes.trim().isEmpty;
@@ -210,11 +214,13 @@ class UserProfile {
     String? name,
     String? age,
     String? notes,
+    int? waterTarget,
   }) {
     return UserProfile(
       name: name ?? this.name,
       age: age ?? this.age,
       notes: notes ?? this.notes,
+      waterTarget: waterTarget ?? this.waterTarget,
     );
   }
 }

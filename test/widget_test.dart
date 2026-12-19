@@ -66,7 +66,8 @@ void main() {
     await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, 250));
     await tester.pumpAndSettle();
 
-    // Increment water
+    // Increment water (no target editor button on Today's Water card)
+    expect(find.byKey(const Key('water_target_button')), findsNothing);
     await tester.tap(find.byKey(const Key('water_increment_button')));
     await pumpUntilFound(tester, find.text('1 of 8 glasses'));
     expect(find.text('1 of 8 glasses'), findsOneWidget);
@@ -144,8 +145,19 @@ void main() {
     final pillYou = tester.getRect(find.byKey(const Key('nav_active_pill')));
     expect(pillYou.left, greaterThan(pillHistory.left));
     expect(find.text('Your details'), findsOneWidget);
+    expect(find.text('Daily water goal'), findsOneWidget);
+    expect(find.text('8 glasses a day'), findsOneWidget);
     expect(find.text('Daily reminders'), findsOneWidget);
     expect(find.text('Backup & restore'), findsOneWidget);
+
+    // Customize water target from You tab and verify Today updates too
+    await tester.tap(find.byKey(const Key('you_water_goal_card')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('6 glasses'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('save_water_target_button')));
+    await pumpUntilFound(tester, find.text('6 glasses a day'));
+    expect(find.text('6 glasses a day'), findsOneWidget);
 
     // Flick right-to-left back toward History, then swipe back to Today
     await tester.fling(
@@ -167,6 +179,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Tue, 8 Dec'), findsOneWidget);
+    await pumpUntilFound(tester, find.text('1 of 6 glasses'));
+    expect(find.text('1 of 6 glasses'), findsOneWidget);
     expect(
       tester.getRect(find.byKey(const Key('nav_active_pill'))).left,
       equals(pillToday.left),

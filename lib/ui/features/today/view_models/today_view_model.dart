@@ -26,6 +26,8 @@ class TodayViewModel extends ChangeNotifier {
   int _streak = 0;
   int get streak => _streak;
 
+  bool _disposed = false;
+
   Future<void> load() async {
     _today = _nowProvider();
     final todayKey = DateKey.fromDate(_today);
@@ -33,6 +35,7 @@ class TodayViewModel extends ChangeNotifier {
       _repository.getDayDiary(todayKey),
       _repository.getAllLoggedDateKeys(),
     ]);
+    if (_disposed) return;
     _diary = results[0] as DayDiary;
     final loggedKeys = results[1] as Set<String>;
     _streak = StreakCalculator.calculate(
@@ -65,6 +68,7 @@ class TodayViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _repository.removeListener(_onRepoChanged);
     super.dispose();
   }

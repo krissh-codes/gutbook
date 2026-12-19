@@ -48,12 +48,15 @@ class HistoryViewModel extends ChangeNotifier {
         (_focusedMonth.year == now.year && _focusedMonth.month < now.month);
   }
 
+  bool _disposed = false;
+
   Future<void> load() async {
     final results = await Future.wait([
       _repository.getAllLoggedDateKeys(),
       _repository.getEarliestLoggedDateKey(),
       _repository.getDayDiary(_selectedDateKey),
     ]);
+    if (_disposed) return;
     _loggedDateKeys = results[0] as Set<String>;
     _earliestLoggedDateKey = results[1] as String?;
     _selectedDayDiary = results[2] as DayDiary;
@@ -92,6 +95,7 @@ class HistoryViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _repository.removeListener(_onRepoChanged);
     super.dispose();
   }

@@ -9,6 +9,7 @@ class DoctorDaySection {
     required this.date,
     required this.meals,
     required this.waterGlasses,
+    this.waterTargetGlasses = WaterLog.defaultTarget,
     this.feelings = const [],
   });
 
@@ -16,6 +17,7 @@ class DoctorDaySection {
   final DateTime date;
   final List<MealEntry> meals;
   final int waterGlasses;
+  final int waterTargetGlasses;
   final List<FeelingEntry> feelings;
 }
 
@@ -27,6 +29,7 @@ class DoctorReportData {
     required this.loggedDaysCount,
     required this.sections,
     required this.averageWaterGlasses,
+    this.waterTargetGlasses = WaterLog.defaultTarget,
     required this.includePortions,
     required this.includeFeeling,
     required this.includeWater,
@@ -39,6 +42,7 @@ class DoctorReportData {
   final int loggedDaysCount;
   final List<DoctorDaySection> sections;
   final double? averageWaterGlasses;
+  final int waterTargetGlasses;
   final bool includePortions;
   final bool includeFeeling;
   final bool includeWater;
@@ -98,11 +102,13 @@ class DoctorViewModel extends ChangeNotifier {
       _repository.getMealsInRange(startKey, endKey),
       _repository.getFeelingsInRange(startKey, endKey),
       _repository.getWaterLogsInRange(startKey, endKey),
+      _repository.getWaterTarget(),
     ]);
 
     final meals = results[0] as List<MealEntry>;
     final feelings = results[1] as List<FeelingEntry>;
     final waterMap = results[2] as Map<String, WaterLog>;
+    final waterTarget = results[3] as int;
 
     final mealsByDate = <String, List<MealEntry>>{};
     for (final meal in meals) {
@@ -134,6 +140,7 @@ class DoctorViewModel extends ChangeNotifier {
         date: DateKey.parse(key),
         meals: dayMeals,
         waterGlasses: waterMap[key]?.glasses ?? 0,
+        waterTargetGlasses: waterMap[key]?.targetGlasses ?? waterTarget,
         feelings: dayFeelings,
       );
     }).toList();
@@ -152,6 +159,7 @@ class DoctorViewModel extends ChangeNotifier {
       loggedDaysCount: sortedKeys.length,
       sections: sections,
       averageWaterGlasses: avgWater,
+      waterTargetGlasses: waterTarget,
       includePortions: _includePortions,
       includeFeeling: _includeFeeling,
       includeWater: _includeWater,

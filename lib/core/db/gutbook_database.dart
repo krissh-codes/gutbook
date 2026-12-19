@@ -9,7 +9,7 @@ class GutBookDatabase {
     this._customPath,
   });
 
-  static const int _version = 4;
+  static const int _version = 5;
   static const String _dbName = 'gutbook.db';
 
   final DatabaseFactory? _databaseFactory;
@@ -48,6 +48,9 @@ class GutBookDatabase {
           }
           if (oldVersion < 4) {
             await _migrateV3ToV4(db);
+          }
+          if (oldVersion < 5) {
+            await _migrateV4ToV5(db);
           }
         },
       ),
@@ -112,6 +115,12 @@ class GutBookDatabase {
     );
   }
 
+  Future<void> _migrateV4ToV5(Database db) async {
+    await db.execute(
+      'ALTER TABLE user_profile ADD COLUMN water_target INTEGER NOT NULL DEFAULT 8',
+    );
+  }
+
   Future<void> _createSchema(Database db) async {
     await db.execute('''
       CREATE TABLE meals (
@@ -163,6 +172,7 @@ class GutBookDatabase {
         name TEXT NOT NULL DEFAULT '',
         age TEXT NOT NULL DEFAULT '',
         notes TEXT NOT NULL DEFAULT '',
+        water_target INTEGER NOT NULL DEFAULT 8,
         updated_at INTEGER NOT NULL
       )
     ''');

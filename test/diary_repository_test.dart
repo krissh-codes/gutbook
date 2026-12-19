@@ -126,6 +126,46 @@ void main() {
     expect(day.waterLog.glasses, 20);
   });
 
+  test('customizes water target glasses, clamps range, and preserves profile',
+      () async {
+    expect(await repo.getWaterTarget(), WaterLog.defaultTarget);
+
+    await repo.setWaterTarget(0);
+    expect(await repo.getWaterTarget(), WaterLog.minTarget);
+
+    await repo.setWaterTarget(25);
+    expect(await repo.getWaterTarget(), WaterLog.maxTarget);
+
+    await repo.setWaterTarget(10);
+    expect(await repo.getWaterTarget(), 10);
+
+    // Unlogged day picks up the customized target.
+    const todayKey = '2026-12-09';
+    var today = await repo.getDayDiary(todayKey);
+    expect(today.waterLog.glasses, 0);
+    expect(today.waterLog.targetGlasses, 10);
+
+    // Logging water uses the customized target.
+    await repo.setWaterGlasses(todayKey, 4);
+    today = await repo.getDayDiary(todayKey);
+    expect(today.waterLog.glasses, 4);
+    expect(today.waterLog.targetGlasses, 10);
+
+    // Updating target for today updates today's row, while past days stay intact.
+    const pastKey = '2026-12-08';
+    await repo.setWaterGlasses(pastKey, 6);
+    await repo.setWaterTarget(12, dateKey: todayKey);
+    today = await repo.getDayDiary(todayKey);
+    final past = await repo.getDayDiary(pastKey);
+    expect(today.waterLog.targetGlasses, 12);
+    expect(past.waterLog.targetGlasses, 10);
+
+    // Saving profile details preserves the customized water target.
+    final currentProfile = await repo.getUserProfile();
+    await repo.saveUserProfile(currentProfile.copyWith(name: 'Asha'));
+    expect(await repo.getWaterTarget(), 12);
+  });
+
   test('seeds 5 daily notification slots and supports CRUD updates', () async {
     var slots = await repo.getNotificationSlots();
     expect(slots.length, 5);

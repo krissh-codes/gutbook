@@ -398,7 +398,7 @@ class _DoctorPaperPreview extends StatelessWidget {
                       report.averageWaterGlasses != null) ...[
                     const SizedBox(height: 10),
                     Text(
-                      'Water: average ${_formatAvg(report.averageWaterGlasses!)} of ${WaterLog.defaultTarget} glasses a day',
+                      'Water: average ${_formatAvg(report.averageWaterGlasses!)} of ${report.waterTargetGlasses} glasses a day',
                       style: textTheme.bodySmall?.copyWith(
                         color: AppColors.doctorBlue,
                         fontWeight: FontWeight.w600,

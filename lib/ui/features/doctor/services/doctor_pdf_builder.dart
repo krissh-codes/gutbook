@@ -59,7 +59,7 @@ class DoctorPdfBuilder {
             if (report.includeWater && report.averageWaterGlasses != null) ...[
               pw.SizedBox(height: 6),
               pw.Text(
-                'Water: average ${_formatAvg(report.averageWaterGlasses!)} of ${WaterLog.defaultTarget} glasses a day',
+                'Water: average ${_formatAvg(report.averageWaterGlasses!)} of ${report.waterTargetGlasses} glasses a day',
                 style: pw.TextStyle(
                   fontSize: 11,
                   fontWeight: pw.FontWeight.bold,
@@ -220,7 +220,7 @@ class DoctorPdfBuilder {
                     _bodyCell('', ink),
                     _bodyCell('Water', waterBlue, bold: true),
                     _bodyCell(
-                      '${section.waterGlasses} of ${WaterLog.defaultTarget} glasses',
+                      '${section.waterGlasses} of ${section.waterTargetGlasses} glasses',
                       waterBlue,
                     ),
                     if (report.includePortions) _bodyCell('', muted),

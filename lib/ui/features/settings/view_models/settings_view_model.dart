@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:gutbook/core/utils/date_utils.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
 
@@ -10,13 +11,19 @@ class SettingsViewModel extends ChangeNotifier {
   SettingsViewModel({
     required this._repository,
     this._onSyncReminders,
-  });
+    DateTime Function()? nowProvider,
+  }) : _nowProvider = nowProvider ?? DateTime.now {
+    _repository.addListener(_onRepoChanged);
+  }
 
   final DiaryRepository _repository;
   final ReminderSyncCallback? _onSyncReminders;
+  final DateTime Function() _nowProvider;
 
   bool _isLoading = true;
   bool get isLoading => _isLoading;
+
+  bool _disposed = false;
 
   List<NotificationSlot> _slots = const [];
   List<NotificationSlot> get slots => _slots;
@@ -40,6 +47,13 @@ class SettingsViewModel extends ChangeNotifier {
 
   Future<void> saveUserProfile(UserProfile profile) async {
     await _repository.saveUserProfile(profile);
+    _userProfile = await _repository.getUserProfile();
+    notifyListeners();
+  }
+
+  Future<void> setWaterTarget(int targetGlasses) async {
+    final todayKey = DateKey.fromDate(_nowProvider());
+    await _repository.setWaterTarget(targetGlasses, dateKey: todayKey);
     _userProfile = await _repository.getUserProfile();
     notifyListeners();
   }
@@ -84,5 +98,19 @@ class SettingsViewModel extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  Future<void> _onRepoChanged() async {
+    final profile = await _repository.getUserProfile();
+    if (_disposed) return;
+    _userProfile = profile;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _repository.removeListener(_onRepoChanged);
+    super.dispose();
   }
 }

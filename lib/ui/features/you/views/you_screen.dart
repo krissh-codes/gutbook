@@ -4,7 +4,9 @@ import 'package:gutbook/data/repositories/diary_repository.dart';
 import 'package:gutbook/data/services/update_service.dart';
 import 'package:gutbook/domain/models/diary_models.dart';
 import 'package:gutbook/ui/core/theme/app_colors.dart';
+import 'package:gutbook/ui/core/widgets/diary_icons.dart';
 import 'package:gutbook/ui/core/widgets/neo_widgets.dart';
+import 'package:gutbook/ui/core/widgets/water_target_dialog.dart';
 import 'package:gutbook/ui/features/settings/view_models/settings_view_model.dart';
 import 'package:gutbook/ui/features/settings/views/app_update_section.dart';
 import 'package:gutbook/ui/features/settings/views/backup_restore_section.dart';
@@ -63,6 +65,15 @@ class _YouScreenState extends State<YouScreen> {
     );
     if (updated == null) return;
     await _viewModel.saveUserProfile(updated);
+  }
+
+  Future<void> _openWaterTargetEditor(int currentTarget) async {
+    final updated = await showWaterTargetDialog(
+      context,
+      initialTarget: currentTarget,
+    );
+    if (updated == null) return;
+    await _viewModel.setWaterTarget(updated);
   }
 
   Future<void> _openReminderEditor({NotificationSlot? slot}) async {
@@ -150,6 +161,11 @@ class _YouScreenState extends State<YouScreen> {
                     _UserDetailsCard(
                       profile: profile,
                       onTap: () => _openProfileEditor(profile),
+                    ),
+                    const SizedBox(height: 16),
+                    _WaterGoalCard(
+                      targetGlasses: profile.waterTarget,
+                      onTap: () => _openWaterTargetEditor(profile.waterTarget),
                     ),
                     const SizedBox(height: 26),
                     Row(
@@ -294,6 +310,73 @@ class _YouScreenState extends State<YouScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _WaterGoalCard extends StatelessWidget {
+  const _WaterGoalCard({
+    required this.targetGlasses,
+    required this.onTap,
+  });
+
+  final int targetGlasses;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return NeoCard(
+      key: const Key('you_water_goal_card'),
+      color: AppColors.waterBlue,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.ink, width: 1.5),
+            ),
+            child: const Center(
+              child: WaterGlassIcon(
+                filled: true,
+                width: 16,
+                height: 22,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Daily water goal',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$targetGlasses ${targetGlasses == 1 ? 'glass' : 'glasses'} a day',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.ink.withValues(alpha: 0.8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(
+            Icons.chevron_right,
+            color: AppColors.ink,
+          ),
+        ],
       ),
     );
   }
@@ -509,7 +592,7 @@ class _UserProfileDialogState extends State<_UserProfileDialog> {
         FilledButton(
           key: const Key('save_profile_button'),
           onPressed: () => Navigator.of(context).pop(
-            UserProfile(
+            widget.initial.copyWith(
               name: _nameController.text,
               age: _ageController.text,
               notes: _notesController.text,

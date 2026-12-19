@@ -63,6 +63,7 @@ class _GutBookShellState extends State<GutBookShell> {
     _youVm = SettingsViewModel(
       repository: widget.repository,
       onSyncReminders: widget.onSyncReminders,
+      nowProvider: widget.nowProvider,
     )..load();
 
     if (widget.checkUpdatesOnStart) {
