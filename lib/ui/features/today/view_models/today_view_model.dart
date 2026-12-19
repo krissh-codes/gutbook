@@ -20,6 +20,8 @@ class TodayViewModel extends ChangeNotifier {
   DateTime _today = DateTime.now();
   DateTime get today => _today;
 
+  MealType get featuredMealType => MealType.forTime(_today);
+
   DayDiary? _diary;
   DayDiary? get diary => _diary;
 

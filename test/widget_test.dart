@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gutbook/core/db/gutbook_database.dart';
 import 'package:gutbook/data/repositories/diary_repository.dart';
 import 'package:gutbook/main.dart';
+import 'package:gutbook/ui/core/widgets/neo_widgets.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -56,6 +57,25 @@ void main() {
       find.text('Nothing yet. Tap + for snacks or random foods.'),
       findsOneWidget,
     );
+
+    // At 19:00, Dinner is the featured meal card and should be taller than Breakfast
+    final dinnerCardHeight = tester
+        .getSize(
+          find.ancestor(
+            of: find.text('Dinner'),
+            matching: find.byType(DashedBorderCard),
+          ),
+        )
+        .height;
+    final breakfastCardHeight = tester
+        .getSize(
+          find.ancestor(
+            of: find.text('Breakfast'),
+            matching: find.byType(DashedBorderCard),
+          ),
+        )
+        .height;
+    expect(dinnerCardHeight, greaterThan(breakfastCardHeight));
 
     // Verify bottom navbar stays pinned to bottom while scrolling Today
     final navRectBefore = tester.getRect(find.byKey(const Key('nav_add_button')));

@@ -20,6 +20,14 @@ enum MealType {
       orElse: () => MealType.snack,
     );
   }
+
+  static MealType forTime(DateTime dt) {
+    final hour = dt.hour;
+    if (hour >= 5 && hour < 11) return MealType.breakfast;
+    if (hour >= 12 && hour < 15) return MealType.lunch;
+    if (hour >= 19 && hour < 23) return MealType.dinner;
+    return MealType.snack;
+  }
 }
 
 enum FeelingType {

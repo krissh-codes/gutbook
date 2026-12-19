@@ -91,6 +91,7 @@ class TodayScreen extends StatelessWidget {
                     for (final meal in diary!.mealsForType(type)) ...[
                       _LoggedMealCard(
                         meal: meal,
+                        isFeatured: type == viewModel.featuredMealType,
                         onTap: () => onEditMeal(meal),
                       ),
                       const SizedBox(height: 16),
@@ -104,6 +105,7 @@ class TodayScreen extends StatelessWidget {
                   ] else ...[
                     _UnloggedMealCard(
                       mealType: type,
+                      isFeatured: type == viewModel.featuredMealType,
                       onTap: () => onAddMealForType(type),
                     ),
                     const SizedBox(height: 16),
@@ -233,26 +235,33 @@ class _LoggedMealCard extends StatelessWidget {
   const _LoggedMealCard({
     required this.meal,
     required this.onTap,
+    this.isFeatured = false,
   });
 
   final MealEntry meal;
   final VoidCallback onTap;
+  final bool isFeatured;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final feeling = meal.feeling;
+    final titleStyle = isFeatured
+        ? textTheme.headlineMedium?.copyWith(fontSize: 24)
+        : textTheme.titleLarge;
 
     return NeoCard(
       color: AppColors.forMealType(meal.mealType),
-      padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
+      padding: isFeatured
+          ? const EdgeInsets.fromLTRB(20, 24, 18, 24)
+          : const EdgeInsets.fromLTRB(18, 16, 16, 16),
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(meal.mealType.label, style: textTheme.titleLarge),
+              Text(meal.mealType.label, style: titleStyle),
               const SizedBox(width: 10),
               Text(
                 DateKey.formatTimeLower(meal.loggedAt),
@@ -341,24 +350,35 @@ class _UnloggedMealCard extends StatelessWidget {
   const _UnloggedMealCard({
     required this.mealType,
     required this.onTap,
+    this.isFeatured = false,
   });
 
   final MealType mealType;
   final VoidCallback onTap;
+  final bool isFeatured;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final titleStyle = isFeatured
+        ? textTheme.headlineMedium?.copyWith(fontSize: 24)
+        : textTheme.titleLarge;
 
     return SizedBox(
       width: double.infinity,
       child: DashedBorderCard(
+        padding: isFeatured
+            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 28)
+            : const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        backgroundColor: isFeatured
+            ? AppColors.forMealType(mealType).withValues(alpha: 0.35)
+            : Colors.transparent,
         onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(mealType.label, style: textTheme.titleLarge),
-            const SizedBox(height: 4),
+            Text(mealType.label, style: titleStyle),
+            SizedBox(height: isFeatured ? 8 : 4),
             Text(
               mealType == MealType.snack
                   ? 'Nothing yet. Tap + for snacks or random foods.'
