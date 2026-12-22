@@ -233,4 +233,68 @@ void main() {
     expect(twoPm.day, 8);
     expect(twoPm.hour, 14);
   });
+
+  test('getAllCompleteMealDateKeys requires breakfast, lunch, and dinner',
+      () async {
+    // Only dinner logged -> not complete
+    await repo.saveMeal(
+      dateKey: '2026-12-05',
+      mealType: MealType.dinner,
+      loggedAt: DateTime(2026, 12, 5, 20, 0),
+      foods: const [FoodItemDraft(name: 'Rice', portion: '1 bowl')],
+    );
+
+    // Breakfast + lunch + snack (missing dinner) -> not complete
+    await repo.saveMeal(
+      dateKey: '2026-12-06',
+      mealType: MealType.breakfast,
+      loggedAt: DateTime(2026, 12, 6, 8, 30),
+      foods: const [FoodItemDraft(name: 'Idli', portion: '2')],
+    );
+    await repo.saveMeal(
+      dateKey: '2026-12-06',
+      mealType: MealType.lunch,
+      loggedAt: DateTime(2026, 12, 6, 13, 0),
+      foods: const [FoodItemDraft(name: 'Dal', portion: '1 bowl')],
+    );
+    await repo.saveMeal(
+      dateKey: '2026-12-06',
+      mealType: MealType.snack,
+      loggedAt: DateTime(2026, 12, 6, 17, 0),
+      foods: const [FoodItemDraft(name: 'Apple', portion: '1')],
+    );
+
+    // Only feeling check-in -> not complete
+    await repo.saveFeeling(
+      dateKey: '2026-12-07',
+      loggedAt: DateTime(2026, 12, 7, 12, 0),
+      feeling: FeelingType.good,
+    );
+
+    // All three main meals -> complete
+    await repo.saveMeal(
+      dateKey: '2026-12-08',
+      mealType: MealType.breakfast,
+      loggedAt: DateTime(2026, 12, 8, 8, 30),
+      foods: const [FoodItemDraft(name: 'Oats', portion: '1 bowl')],
+    );
+    await repo.saveMeal(
+      dateKey: '2026-12-08',
+      mealType: MealType.lunch,
+      loggedAt: DateTime(2026, 12, 8, 13, 0),
+      foods: const [FoodItemDraft(name: 'Roti', portion: '2')],
+    );
+    await repo.saveMeal(
+      dateKey: '2026-12-08',
+      mealType: MealType.dinner,
+      loggedAt: DateTime(2026, 12, 8, 20, 0),
+      foods: const [FoodItemDraft(name: 'Soup', portion: '1 bowl')],
+    );
+
+    expect(await repo.getAllCompleteMealDateKeys(), {'2026-12-08'});
+    expect(
+      await repo.getAllLoggedDateKeys(),
+      {'2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'},
+    );
+  });
 }

@@ -52,7 +52,7 @@ class HistoryViewModel extends ChangeNotifier {
 
   Future<void> load() async {
     final results = await Future.wait([
-      _repository.getAllLoggedDateKeys(),
+      _repository.getAllCompleteMealDateKeys(),
       _repository.getEarliestLoggedDateKey(),
       _repository.getDayDiary(_selectedDateKey),
     ]);

@@ -206,6 +206,24 @@ class DiaryRepository extends ChangeNotifier {
     return {for (final row in rows) row['date_key']! as String};
   }
 
+  /// Returns date keys where all three main meals (breakfast, lunch, dinner)
+  /// have been logged.
+  Future<Set<String>> getAllCompleteMealDateKeys() async {
+    final db = await _database.database;
+    final rows = await db.rawQuery('''
+      SELECT date_key
+      FROM meals
+      WHERE meal_type IN (?, ?, ?)
+      GROUP BY date_key
+      HAVING COUNT(DISTINCT meal_type) = 3
+    ''', [
+      MealType.breakfast.key,
+      MealType.lunch.key,
+      MealType.dinner.key,
+    ]);
+    return {for (final row in rows) row['date_key']! as String};
+  }
+
   Future<String?> getEarliestLoggedDateKey() async {
     final db = await _database.database;
     final rows = await db.rawQuery('''
