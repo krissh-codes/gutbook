@@ -98,14 +98,14 @@ class _CalendarCard extends StatelessWidget {
 
   final HistoryViewModel viewModel;
 
-  static const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  static const _weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final month = viewModel.focusedMonth;
     final daysInMonth = DateUtils.getDaysInMonth(month.year, month.month);
-    final firstWeekdayOffset = (month.weekday - 1) % 7;
+    final firstWeekdayOffset = month.weekday % 7;
 
     return NeoCard(
       color: AppColors.surface,
